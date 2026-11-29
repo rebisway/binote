@@ -531,7 +531,7 @@ bool App::open_doc(int index, int line)
 	d.crlf = crlf;
 	d.dirty = false;
 	_saved_dst = dst_text;
-	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), ''), _saved_dst.end());
+	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), '\r'), _saved_dst.end());
 	_dirty_recheck = -1.0;
 	_dirty_version = -1;
 	_cur = index;
@@ -614,7 +614,7 @@ bool App::save()
 	History::add(d->dst_path, text, "save");
 	d->dirty = false;
 	_saved_dst = text;
-	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), ''), _saved_dst.end());
+	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), '\r'), _saved_dst.end());
 	refresh_modified(d);
 	remember_position();
 	status(i18n::fmt(TR("MSG_SAVED"), d->dst_path.c_str()));

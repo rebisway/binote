@@ -37,6 +37,7 @@
 #ifndef _APP_H
 #define _APP_H
 
+#include "common/update_check.h"
 #include "project/project.h"
 #include "analysis/spell.h"
 #include "script/pyscript.h"
@@ -47,6 +48,7 @@ class TextEditor;
 #include "vcs/vcs.h"
 #include "project/text.h"
 #include "common/util.h"
+#include <map>
 #include <functional>
 #include <unordered_map>
 #include <string>
@@ -211,6 +213,15 @@ private:
 	bool french() const						{ return !_has_project || _project.language.rfind("fr", 0) == 0; }
 	bool is_markdown() const				{ return _s.markdown; }
 	void remember_position();
+	// Where each chapter was left (binote.positions, in .src): the caret and the first paragraph in view
+	struct Position { int line = 1, column = 0, paragraph = 1; float fraction = 0.0f; };
+	std::map<std::string, Position> _positions;				// by the relative path of the chapter
+	void load_positions();
+	void write_positions();
+	void restore_position(const Position& p);
+	void apply_restore();									// each frame
+	Position _restore;
+	int _restore_frames = 0;								// frames before _restore is applied, 0: nothing to apply
 	void status(const std::string& text);
 	Doc* current_doc()						{ return (_has_project && _cur >= 0 && _cur < (int)_project.docs.size()) ? &_project.docs[_cur] : nullptr; }
 	std::string editor_text(ImGuiProseEditor* editor);
@@ -468,6 +479,33 @@ private:
 	void draw_toolbar();
 	void draw_body();
 	void draw_tree(float width, float height);
+public:
+	void ask_for_updates();									// once, in the background, if the preference allows it (after the welcome window)
+private:
+	update::Check _update;
+	bool _updates_allowed = false;							// false while a test script runs
+	void draw_welcome();									// first start: language of the interface, check for updates
+	std::string _new_version;								// a newer release than this one, shown in a window
+	void update_tick();
+	void draw_new_version();
+
+	// Tags of the chapters (app_tags.cpp)
+	std::vector<tags::Tag> _tags;							// of the chapter on screen
+	int _tag_view = -1;										// tag shown in the Original pane, -1: the original itself
+	std::map<std::string, std::string> _tag_marks;			// last tag of each chapter, for the tree
+	bool _open_tag = false;
+	char _tag_name[128] = "";
+	void load_tags();										// after a chapter is opened: shows its last tag
+	void show_last_tag();
+	const std::string& last_tag(const Doc& d);
+	void ask_tag();											// the dialog which names a tag of the chapter on screen
+	bool add_tag(const std::string& name);
+	void show_tag(int index);								// shows a tag (or the original, -1) in the Original pane; nothing is written
+	void use_tag_as_original();								// the tag on screen becomes the original, after a confirmation
+	void delete_tag();										// removes the tag on screen, after a confirmation
+	void draw_tag_dialog();
+	void draw_tag_controls(float right, float top, float height);
+
 	// Markdown buttons (app_format.cpp)
 	ImGuiProseEditor* format_editor() const;
 	void md_wrap(const char* left, const char* right);		// bold, italic, strikethrough, code
@@ -503,6 +541,7 @@ private:
 	double _dirty_recheck = -1.0;
 	int _dirty_version = -1;								// version of the work editor which was last compared with the disk
 	void recheck_dirty();
+	void sync_dirty();										// marks the chapter as changed after any change of its text
 	int _export_scope = 0;								// export: 0 the whole folder, 1 the file being worked on
 	int _reorder_from = -1, _reorder_to = -1;		// drag and drop in the tree, done after the tree is drawn
 	int _tree_press = -1;							// chapter on which the mouse was pressed: opened on release, unless it was dragged

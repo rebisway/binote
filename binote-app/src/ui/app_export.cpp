@@ -144,7 +144,7 @@ void App::draw_export()
 			std::string text;
 			if (!_export_source && i == _cur)
 				text = editor_text(_dst.editor);
-			else if (_export_source && i == _cur)
+			else if (_export_source && i == _cur && _tag_view < 0)
 				text = editor_text(_src.editor);
 			else if (_export_source || !(util::exists(d.dst_path) && util::read_text(d.dst_path, text)))
 				util::read_text(d.src_path, text);

@@ -2,6 +2,10 @@
 
 Three kinds of tests: the unit tests of the grammar engine, the interface tests driven by the **test bridge**, and the screenshots of the manual (taken with the same bridge).
 
+Tags: `tag NAME` tags the chapter, `tagview N` shows the tag N in the Original pane (-1: the original), `tagoriginal` makes the tag shown the original.
+
+Updates: no check is made while a script runs; `welcome` shows the window of the first start, `checkupdates` asks for the latest release, `newversion X` shows the window.
+
 ## The grammar engine
 
 ```

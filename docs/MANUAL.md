@@ -23,6 +23,8 @@ Binote is made to write a text, with spelling, grammar and style checking, typog
 
 ## The window
 
+At the very first start, a **Welcome** window asks for the language of the interface (it changes as soon as you pick it) and whether to **check for updates** (ticked at first); **OK** confirms. When Python is missing, the same window says so, with the button to python.org. Both choices can be changed later (**View > Language**, **File > Preferences**).
+
 ![Main window](images/main-light.png)
 
 - **Left**: the project tree (chapters and their headings; a click goes there). **F9** shows or hides it. A **right click** on a chapter gives **Exclude from the project**: the file stays in the folder but is not a chapter any more (it is not listed, searched, counted or exported). The excluded files are not in the tree: the **⊘** button at the top of the tree opens the window *Excluded files*, with a **Put back** button for each one (it goes to the end of the chapters). Chapters are reordered by **dragging** them in the tree (or with the arrows), and the **↻** button of the tree reads the folder again, for files added, removed or renamed outside Binote (the chapter on screen and its unsaved changes are kept). The project must keep at least one chapter, and the choice is saved in `binote.json` (`"Excluded"`).
@@ -78,7 +80,7 @@ From left to right (each button shows its name when the mouse stays on it):
 | **File** | New file, Open a file, Open a folder, Recent files (and *Clear the list*), Save, Versions (Git / SVN), Export, Save as, Merge files, Reset the chapter from the original, Preferences, Project data, Quit |
 | **Edit** | Undo, Redo; Find, Next match, Find in all chapters, Go to line / paragraph, Next / Previous paragraph, Next / Previous difference; Character map, Align with a paragraph of the other pane, Remove the alignments of the file, Note on the paragraph, List of the notes, Markdown; Insert a no-break space, a narrow no-break space, guillemets « » |
 | **View** | Word wrap, Line numbers, Paragraph numbers, Mark the differences, Synchronize original / work, Align the paragraphs, Show no-break spaces, Show invisible characters; Markdown bar, Project tree, Reading: original only, Work only, Log, Open the log folder, Dark theme, Monospaced font in the editors; Current paragraph highlight, Highlight color, Language, Zoom in, Zoom out |
-| **Tools** | Statistics, Style analysis, Generate the table of contents, Proper names of the project, Change history, Add a version to the history; Language of the project text, Grammar checker, List of the problems, Switch the ignored rules on again, Spell checker, Automatic typography while typing, Fix the typography of the paragraph / of the chapter; Save when changing chapter |
+| **Tools** | Statistics, Style analysis, Generate the table of contents, Proper names of the project, Tag this chapter, Change history, Add a version to the history; Language of the project text, Grammar checker, List of the problems, Switch the ignored rules on again, Spell checker, Automatic typography while typing, Fix the typography of the paragraph / of the chapter; Save when changing chapter |
 | **Scripts** | the scripts by category, Edit the scripts, Refresh the list, Open the scripts folder |
 | **Help** | About Binote (the version, the licence, the components, the Python which was found) |
 
@@ -93,6 +95,7 @@ The shortcuts are in [Keyboard shortcuts](#keyboard-shortcuts).
   - In the tree, a small tag at the right of a chapter is **orange** when it was changed and not saved, **green** when it is saved and different from the original.
 - A file given by the system (double click, *Open with*) opens as chosen in the preferences: reading, preview or normal editing.
 - **File > Merge files** writes all the chapters in one file. **File > Save as** saves a copy of a single file under another name. **File > Project data** exports the data of the project (the contents of `.src`) to a ZIP archive, imports an archive made so, or **deletes** them after a confirmation (your files are not touched). A file written in the folder of the project by an export, a merge or the table of contents is not taken for a chapter.
+- Binote **comes back where you were**: a project reopens on the last chapter, and each chapter at the caret and the part of the text where you left it (kept in `.src`, also written at each save). A click on a heading or a search result goes to its own line.
 - **Tools > Save when changing chapter** saves the work by itself when you go to another chapter (otherwise Binote asks).
 - The language of the text (dictionary, typography, grammar) is set in **Tools > Language of the project text**, or with the language button at the right of the status bar. It is not the language of the interface (**View > Language**).
 
@@ -222,6 +225,18 @@ Before a restore, the current text is kept in the history; Ctrl+Z undoes it too.
 
 ![Change history](images/history.png)
 
+### Tags
+
+A **tag** is a named version of one chapter (“reread”, “v1”), which does not move and is not removed like the old versions of the history. You can tag chapter 3 and not chapter 2 which is not finished.
+
+- **Tools > Tag this chapter...** (also the menu **☰** of the *Original* title bar) names the work as it is now; it is saved first.
+- The *Original* pane **comes on the last tag** after you tag, and each time the chapter is opened: the differences show what changed since that tag. The original file is not modified, and **Original** in the list shows it again. When the original was changed after the last tag (a tag or the work used as the original), the chapter opens on the original.
+- In the title bar of the *Original* pane, **<** and **>** or the list show the original or any tag: the differences with your work follow. This only changes what is shown, no file is written.
+- **☰ > Use as the original** makes the tag shown the original of the chapter, after a confirmation. The original which goes away is kept in a tag (“first original”). Your work is not changed.
+- **☰ > Delete this tag** removes it.
+
+In the project tree, the last tag of a chapter is written beside its name, or shown as a small blue diamond when there is no room (the tooltip gives the name). The tags are kept in `.src/tags`.
+
 ### Git and Subversion
 
 **File > Versions (Git / SVN)** detects a Git or Subversion working folder (the commands `git` or `svn` must be installed) and shows its branch and the changed files. The buttons: *Refresh*; *Update (pull / update)*; *Push*; *History of the file* and *Differences of the file* for the chapter which is open (*Update* saves the work first and reloads the chapter afterwards); and, below, a *Revision message* with *Commit*. A folder without a repository can be initialized with *Create a Git repository here*.
@@ -251,7 +266,7 @@ Choose *Dual view*: the original is on the left, your text on the right. The ori
 
 The **Scripts** menu lists the scripts by category (*Refresh the list* reads the folders again, *Open the scripts folder* shows yours). A script works on the selection, a paragraph, a section, a file or the whole project: the *Apply to* choice is in its dialog box.
 
-Python is optional and is not installed with Binote. When it is missing, a window says so, with a button to [python.org/downloads](https://www.python.org/downloads/): at the first start, then once per session when you open the **Scripts** menu or switch the grammar checker on. Tick *Do not remind me again* to stop it. Install Python 3.12 or later with *Add python.exe to PATH* ticked, then restart Binote; without Python the grammar checker uses a smaller set of rules.
+Python is optional and is not installed with Binote. When it is missing, a window says so, with a button to [python.org/downloads](https://www.python.org/downloads/): at the first start (in the Welcome window), then once per session when you open the **Scripts** menu or switch the grammar checker on. Tick *Do not remind me again* to stop it. Install Python 3.12 or later with *Add python.exe to PATH* ticked, then restart Binote; without Python the grammar checker uses a smaller set of rules.
 
 ![The Python notice](images/python-notice.png)
 
@@ -313,6 +328,7 @@ Formats: **PDF**, **Word** (.docx), **EPUB 3**, **HTML**, **Markdown** (one file
 
 **General**
 - *Open the last project at start*.
+- *Check for updates*, ticked at first: at each start Binote asks the [GitHub page of the project](https://github.com/rebisway/binote/releases/latest) for the latest published version, and a window offers to download it when it is newer. Only that address is requested, no data about you is sent, and nothing is shown without a network (the log tells why).
 - *Automatically save a version every 90 s* (the history).
 - *Quotation marks typed with the " key*: French guillemets « » (with narrow no-break spaces), straight quotes (no replacement) or English curly quotes.
 - *File opened from the system* (double click, *Open with*): read only as the text of the original, read only as the rendered Markdown, or normal editing.
@@ -391,6 +407,8 @@ A file or a folder given on the command line is opened at start (this is also wh
 | `binote.align` | `.src` of the project | the alignments of paragraphs |
 | `settings.ini`, `goals.ini`, `dictionary.txt` | `%AppData%\Binote` | preferences, objectives, personal words |
 | `history/` | `.src` of the project | the versions of the chapters |
+| `binote.positions` | `.src` of the project | where each chapter was left |
+| `tags/` | `.src` of the project | the tagged versions of the chapters |
 | `scripts/`, `scripts.ini` | `%AppData%\Binote` | your scripts and the values of their parameters |
 | `grammar/` | `%AppData%\Binote` | your own languages for the grammar engine (optional) |
 | `SOMMAIRE.md` | project folder | the table of contents, when you ask for it |

@@ -6,14 +6,14 @@
 
 **[Télécharger la dernière version](https://github.com/rebisway/binote/releases/latest)** (Windows, installateur ou zip).
 
-Texte brut ou Markdown, un seul fichier ou un livre entier (un fichier par chapitre). Tout se passe sur votre ordinateur : pas de compte, pas d'envoi de texte, pas de modèle d'IA.
+Texte brut ou Markdown, un seul fichier ou un livre entier (un fichier par chapitre). Tout se passe sur votre ordinateur : pas de compte, pas d'envoi de texte, pas de modèle d'IA. La seule requête réseau est la recherche d'une nouvelle version au démarrage, que les préférences désactivent.
 
 ![Binote, thème clair](docs/images/main-light.png)
 
 ## Trois points forts
 
 - **L'original reste sous les yeux.** Votre texte à droite, l'original à gauche, les paragraphes face à face et les différences colorées. La simple vue permet d'écrire sans lui.
-- **Chaque version est gardée.** Chaque enregistrement va dans un historique : rétablir une seule modification, repartir d'une version ou l'exporter. Vous travaillez dans vos propres fichiers, que Git et Subversion suivent donc.
+- **Chaque version est gardée.** Chaque enregistrement va dans un historique : rétablir une seule modification, repartir d'une version ou l'exporter, et taguer les chapitres terminés pour les comparer plus tard. Vous travaillez dans vos propres fichiers, que Git et Subversion suivent donc.
 - **La correction pendant la rédaction.** Orthographe, grammaire, analyse de style et typographie automatique, le tout sur votre ordinateur.
 
 Binote propose aussi des boutons et un aperçu Markdown, la recherche et le remplacement avec expressions régulières, des scripts Python, des notes et des statistiques, l'export en PDF, Word, EPUB, HTML, Markdown et texte brut, et gère le chinois, le japonais et le coréen. Le [manuel](docs/MANUAL.md) (en anglais) décrit tout.

@@ -45,6 +45,7 @@ add_executable(binote
 	src/ui/app_script.cpp
 	src/ui/app_links.cpp
 	src/ui/app_format.cpp
+	src/ui/app_tags.cpp
 	src/ui/app_vcs.cpp
 	src/vcs/vcs.cpp
 	src/ui/app_ui.cpp
@@ -61,6 +62,7 @@ add_executable(binote
 	src/common/dialog.cpp
 	src/common/lang.cpp
 	src/common/logger.cpp
+	src/common/update_check.cpp
 	src/common/strings.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp
 	${IMGUI_DIR}/imgui.cpp
@@ -85,7 +87,7 @@ else()
 	target_include_directories(binote PRIVATE ${Python3_INCLUDE_DIRS})
 	target_link_libraries(binote PRIVATE Python3::Python)
 endif()
-target_link_libraries(binote PRIVATE hunspell imgui_md imgui_prose typo ${BINOTE_THIRD_DIR}/lib/glfw/glfw3.lib opengl32 gdi32 shell32 user32 ole32 comdlg32)
+target_link_libraries(binote PRIVATE hunspell imgui_md imgui_prose typo ${BINOTE_THIRD_DIR}/lib/glfw/glfw3.lib opengl32 gdi32 shell32 user32 ole32 comdlg32 winhttp)
 if(MSVC)
 	target_compile_options(binote PRIVATE /utf-8 /W3 /wd4244 /wd4267 /wd4996 /wd4305)
 	target_compile_definitions(binote PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)

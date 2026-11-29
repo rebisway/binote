@@ -87,6 +87,8 @@ namespace util
 		bool python_seen = false;					// the notice about Python was shown at the first start
 		bool python_never = false;					// the user does not want to be reminded that Python is missing
 		bool reopen_last = true;					// open the last project at start
+		bool welcome_pending = false;				// first start: the welcome window has not been confirmed yet
+		bool check_updates = true;					// at the start, ask the web site of the project for the latest version
 		int export_format = 0;						// PDF, Word, EPUB, HTML, Markdown
 		std::string export_author;
 		int quote_style = 0;						// quotation marks typed with the key ": 0 guillemets, 1 straight, 2 curly

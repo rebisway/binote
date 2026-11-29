@@ -139,4 +139,18 @@ public:
 	static void remove(const Snapshot& s);
 };
 
+//-----------------------------------------------------------------------------
+// Tags of a chapter: named versions which do not move and are not pruned like the history. <.src>/tags/<hash of the path>/<date>.tag:
+// the first line is the name, the rest is the text. The history must have its root (History::set_root).
+//-----------------------------------------------------------------------------
+namespace tags
+{
+	struct Tag { std::string path; std::string name; std::string date; bool automatic = false; };	// date: "2026-11-29 16:55"; automatic: made by Binote to keep an original
+
+	std::vector<Tag> list(const std::string& key);								// oldest first
+	bool add(const std::string& key, const std::string& name, const std::string& text, bool automatic = false);	// false if the name is taken, empty, or on a write error
+	std::string read(const Tag& t);
+	void remove(const Tag& t);
+}
+
 #endif

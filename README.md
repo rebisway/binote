@@ -6,14 +6,14 @@
 
 **[Download the latest version](https://github.com/rebisway/binote/releases/latest)** (Windows, installer or zip).
 
-Plain text or Markdown, a single file or a whole book (one file per chapter). Everything runs on your computer: no account, no upload, no model.
+Plain text or Markdown, a single file or a whole book (one file per chapter). Everything runs on your computer: no account, no upload of your text, no model. The only network request is the check for a new version at start, which the preferences switch off.
 
 ![Binote, light theme](docs/images/main-light.png)
 
 ## Three things it does well
 
 - **The original stays in view.** Your text on the right, the original on the left, paragraphs facing each other and differences coloured. A single view is there to write without it.
-- **Every version is kept.** Each save goes to a history: restore a single change, restart from a version or export it. You work in your own files, so Git and Subversion follow them.
+- **Every version is kept.** Each save goes to a history: restore a single change, restart from a version or export it, and tag the finished chapters to compare with them later. You work in your own files, so Git and Subversion follow them.
 - **Checking as you write.** Spelling, grammar, style analysis and automatic typography, all on your computer.
 
 It also has Markdown buttons and preview, find and replace with regular expressions, Python scripts, notes and statistics, export to PDF, Word, EPUB, HTML, Markdown and plain text, and handles Chinese, Japanese and Korean text. The [user manual](docs/MANUAL.md) describes everything.

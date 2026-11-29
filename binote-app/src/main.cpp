@@ -319,6 +319,9 @@ int main(int argc, char** argv)
 			}
 		}
 
+		if (!scripted)
+			app.ask_for_updates();				// never during the test scripts
+
 		bool first = true;
 		while (!glfwWindowShouldClose(window) && !(scripted && bridge.quit_requested()))
 		{

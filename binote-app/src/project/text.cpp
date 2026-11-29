@@ -972,3 +972,75 @@ void History::remove(const Snapshot& s)
 	fs::remove(fs::u8path(s.path.substr(0, s.path.size() - 4) + ".par"), ec);
 	fs::remove(fs::u8path(s.path.substr(0, s.path.size() - 4) + ".para"), ec);
 }
+
+//-----------------------------------------------------------------------------
+// Tags
+//-----------------------------------------------------------------------------
+namespace tags
+{
+	// Beside the history: .src/history/<hash> gives .src/tags/<hash>
+	static std::string folder(const std::string& key)
+	{
+		const fs::path h = fs::u8path(History::folder_of(key));
+		return (h.parent_path().parent_path() / "tags" / h.filename()).u8string();
+	}
+
+	std::vector<Tag> list(const std::string& key)
+	{
+		std::vector<Tag> all;
+		std::error_code ec;
+		for (const auto& e : fs::directory_iterator(fs::u8path(folder(key)), ec))
+		{
+			const std::string file = e.path().filename().u8string();
+			if (file.size() < 19 || e.path().extension() != ".tag")
+				continue;
+			Tag t;
+			t.path = e.path().u8string();
+			t.automatic = file.find("-auto.tag") != std::string::npos;
+			std::ifstream f(e.path(), std::ios::binary);
+			std::getline(f, t.name);
+			if (!t.name.empty() && t.name.back() == '\r')
+				t.name.pop_back();
+			t.date = file.substr(0, 4) + "-" + file.substr(4, 2) + "-" + file.substr(6, 2) + " " + file.substr(9, 2) + ":" + file.substr(11, 2);
+			all.push_back(t);
+		}
+		std::sort(all.begin(), all.end(), [](const Tag& a, const Tag& b) { return a.path < b.path; });
+		return all;
+	}
+
+	bool add(const std::string& key, const std::string& name, const std::string& text, bool automatic)
+	{
+		if (name.empty() || name.find('\n') != std::string::npos)
+			return false;
+		for (const Tag& t : list(key))
+			if (t.name == name)
+				return false;
+		using namespace std::chrono;
+		const auto now = system_clock::now();
+		const std::time_t t = system_clock::to_time_t(now);
+		std::tm tm;
+#ifdef _WIN32
+		localtime_s(&tm, &t);
+#else
+		localtime_r(&t, &tm);
+#endif
+		char file[64];
+		snprintf(file, sizeof(file), "%04d%02d%02d-%02d%02d%02d-%03d%s.tag", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec,
+			(int)(duration_cast<milliseconds>(now.time_since_epoch()).count() % 1000), automatic ? "-auto" : "");
+		return util::write_text(util::combine(folder(key), file), name + "\n" + text);
+	}
+
+	std::string read(const Tag& t)
+	{
+		std::string all;
+		util::read_text(t.path, all);
+		const size_t eol = all.find('\n');
+		return eol == std::string::npos ? std::string() : all.substr(eol + 1);
+	}
+
+	void remove(const Tag& t)
+	{
+		std::error_code ec;
+		fs::remove(fs::u8path(t.path), ec);
+	}
+}

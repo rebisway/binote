@@ -23,6 +23,7 @@
 #include <imgui_internal.h>
 #include "common/dialog.h"
 #include "common/logger.h"
+#include "script/pyscript.h"
 #include <filesystem>
 #include <GLFW/glfw3.h>
 #include <algorithm>
@@ -80,18 +81,12 @@ void App::frame()
 {
 	const double now = ImGui::GetTime();
 	// A modified chapter is compared with the disk a moment after each change of its text, undo and redo included
-	if (Doc* d = current_doc(); d && d->dirty)
-	{
-		const int version = ImGuiProse::GetVersion(_dst.editor);
-		if (version != _dirty_version)
-		{
-			_dirty_version = version;
-			_dirty_recheck = now + 0.4;
-		}
-	}
+	update_tick();
+	sync_dirty();
+	apply_restore();
 	if (_dirty_recheck >= 0.0 && now >= _dirty_recheck)
 		recheck_dirty();
-	if (!_s.python_seen && ImGui::GetFrameCount() > 2)
+	if (!_s.python_seen && !_s.welcome_pending && ImGui::GetFrameCount() > 2)
 	{
 		// First start: say that Python is needed for the scripts, if it is missing
 		_s.python_seen = true;
@@ -133,6 +128,9 @@ void App::frame()
 	if (_show_names) draw_names();
 	draw_notes();
 	if (_show_vcs) draw_vcs();
+	draw_tag_dialog();
+	draw_new_version();
+	draw_welcome();
 	if (_show_history) draw_history();
 	if (_show_toc) draw_toc();
 	if (_show_stats) draw_stats();
@@ -453,6 +451,8 @@ void App::draw_menu()
 		if (ImGui::MenuItem(TR("MENU_STYLE"), nullptr, false, _has_project)) { _show_style = true; run_style(); }
 		if (ImGui::MenuItem(TR("MENU_TOC"), nullptr, false, _has_project)) generate_toc();
 		if (ImGui::MenuItem(TR("MENU_NAMES"), nullptr, _show_names, _has_project)) _show_names = !_show_names;
+		if (ImGui::MenuItem(TR("MENU_TAG"), nullptr, false, _has_project))
+			ask_tag();
 		if (ImGui::MenuItem(TR("MENU_HISTORY"), "Ctrl+H", false, _has_project)) { _snapshots = History::list(current_doc()->dst_path); _snapshot_selected = -1; _show_history = true; }
 		if (ImGui::MenuItem(TR("MENU_SNAPSHOT"), nullptr, false, _has_project) && History::add(current_doc()->dst_path, editor_text(_dst.editor), "manual"))
 			status(TR("MSG_SNAPSHOT_ADDED"));
@@ -828,7 +828,7 @@ void App::draw_body()
 		_current_para = para;
 	configure_pane(_src);
 	configure_pane(_dst);
-	_src.config.ReadOnly = !(reading() && _edit_source);
+	_src.config.ReadOnly = !(reading() && _edit_source && _tag_view < 0);
 	_src.config.HighlightLine = _current_para > 0 ? ImGuiProse::GetLineOfParagraph(_src.editor, highlight_para(&_src)) : 0;
 	_dst.config.HighlightLine = _current_para > 0 ? ImGuiProse::GetLineOfParagraph(_dst.editor, highlight_para(&_dst)) : 0;
 
@@ -1028,6 +1028,23 @@ void App::draw_tree(float width, float height)
 			flags |= ImGuiTreeNodeFlags_Selected | ImGuiTreeNodeFlags_DefaultOpen;
 		const std::string label = std::string(d.dirty ? "\xE2\x97\x8F " : "") + d.rel;
 		const bool open = ImGui::TreeNodeEx((void*)(intptr_t)(i + 1), flags, "%s", label.c_str());
+		// The last tag of the chapter, dimmed, left of the dot
+		const std::string& mark = last_tag(d);
+		if (!mark.empty())
+		{
+			const ImVec2 mn = ImGui::GetItemRectMin(), size = ImGui::CalcTextSize(mark.c_str());
+			const float right = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - 22.0f;
+			// The name when there is room for it, else a small diamond; the tooltip gives the name
+			const bool fits = right - size.x > mn.x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::CalcTextSize(label.c_str()).x + 6.0f;
+			const float left = fits ? right - size.x : right - 10.0f, y = mn.y + size.y * 0.5f;
+			if (fits)
+				ImGui::GetWindowDrawList()->AddText(ImVec2(left, mn.y), ImGui::GetColorU32(ImGuiCol_TextDisabled), mark.c_str());
+			else
+				ImGui::GetWindowDrawList()->AddQuadFilled(ImVec2(right - 5.0f, y - 5.0f), ImVec2(right, y), ImVec2(right - 5.0f, y + 5.0f), ImVec2(right - 10.0f, y), IM_COL32(60, 120, 200, 255));
+			const ImVec2 mouse = ImGui::GetMousePos();
+			if (ImGui::IsWindowHovered() && mouse.x >= left && mouse.x <= right && mouse.y >= mn.y && mouse.y <= mn.y + size.y)
+				ImGui::SetTooltip("%s", mark.c_str());
+		}
 		// A small tag at the right: orange = changed and not saved, green = saved, different from the original
 		if (d.dirty || d.modified)
 		{
@@ -1069,6 +1086,8 @@ void App::draw_tree(float width, float height)
 				_exclude_request = i;
 			if (ImGui::MenuItem(TR("TREE_SET_ORIGINAL"), nullptr, false, d.modified || d.dirty))
 				_original_request = i;
+			if (ImGui::MenuItem(TR("MENU_TAG"), nullptr, false, i == _cur))
+				ask_tag();
 			ImGui::EndPopup();
 		}
 		if (open)
@@ -1194,7 +1213,7 @@ void App::draw_pane(Pane& pane, const char* id, float width, float height)
 		}
 		ImGui::PopID();
 	}
-	if (pane.is_source && reading())
+	if (pane.is_source && reading() && _tag_view < 0)
 	{
 		ImGui::SameLine(0.0f, 12.0f);
 		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 3.0f);
@@ -1208,6 +1227,8 @@ void App::draw_pane(Pane& pane, const char* id, float width, float height)
 	}
 	ImGui::PopStyleVar();
 	ImGui::PopStyleColor();
+	if (pane.is_source && d)
+		draw_tag_controls(bar_min.x + width, bar_min.y, header_h);
 	ImGui::SetCursorScreenPos(ImVec2(bar_min.x, bar_min.y + header_h));
 	ImGui::Dummy(ImVec2(0.0f, 0.0f));
 	ImGui::Dummy(ImVec2(0.0f, 0.0f));
@@ -1949,6 +1970,109 @@ void App::history_revert_change(int block)
 	status(TR("MSG_CHANGE_REVERTED"));
 }
 
+// The latest version is asked in the background: the application never waits for the network
+void App::ask_for_updates()
+{
+	_updates_allowed = true;
+	if (_s.check_updates && !_s.welcome_pending)		// at the first start the preference is chosen in the welcome window
+		_update.start();
+}
+
+// First start: the language of the interface (applied as soon as it is picked) and the check for updates
+void App::draw_welcome()
+{
+	if (!_s.welcome_pending)
+		return;
+	if (!ImGui::IsPopupOpen("###welcome"))
+		ImGui::OpenPopup("###welcome");
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (!ImGui::BeginPopupModal((std::string(TR("WELCOME_TITLE")) + "###welcome").c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+	ImGui::TextUnformatted(TR("WELCOME_TEXT"));
+	ImGui::Spacing();
+	ImGui::TextUnformatted(TR("MENU_LANGUAGE"));
+	for (const auto& lang : i18n::languages())
+		if (ImGui::RadioButton(lang.second.c_str(), i18n::current() == lang.first))
+		{
+			i18n::load(lang.first);
+			_s.language = lang.first;
+		}
+	ImGui::Spacing();
+	ImGui::Checkbox(TR("PREF_CHECK_UPDATES"), &_s.check_updates);
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", TR("PREF_CHECK_UPDATES_HINT"));
+	// A missing Python is said here, so that the first start shows one window only
+	const bool no_python = !pyscript::available();
+	if (no_python)
+	{
+		ImGui::Separator();
+		ImGui::PushTextWrapPos(ImGui::GetFontSize() * 34.0f);
+		ImGui::TextUnformatted(TR("DLG_PYTHON_TITLE"));
+		ImGui::Spacing();
+		ImGui::TextUnformatted(TR("DLG_PYTHON_TEXT"));
+		ImGui::Spacing();
+		ImGui::TextUnformatted(TR("DLG_PYTHON_PATH"));
+		ImGui::PopTextWrapPos();
+		ImGui::Spacing();
+		if (ImGui::Button(TR("DLG_PYTHON_OPEN")))
+			dialog::open_external("https://www.python.org/downloads/");
+	}
+	ImGui::Separator();
+	if (ImGui::Button("OK", ImVec2(ImGui::GetFontSize() * 7.0f, 0.0f)))
+	{
+		_s.welcome_pending = false;
+		_s.python_seen = true;
+		_python_notice_shown = _python_notice_shown || no_python;		// not again in this session
+		_s.save();
+		ImGui::CloseCurrentPopup();
+		if (_updates_allowed)
+			ask_for_updates();
+	}
+	ImGui::EndPopup();
+}
+
+void App::update_tick()
+{
+	std::string version, error;
+	if (!_update.finished(version, error))
+		return;
+	// without a network nothing is shown: the log tells why
+	if (version.empty())
+		Logger::log("Update check: " + error);
+	else if (update::newer(version, BINOTE_VERSION))
+	{
+		_new_version = version;
+		Logger::log("Update check: version " + version + " is available");
+	}
+	else
+		Logger::log(std::string("Update check: version ") + BINOTE_VERSION + " is up to date (latest release " + version + ")");
+}
+
+void App::draw_new_version()
+{
+	if (_new_version.empty())
+		return;
+	ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	bool open = true;
+	if (ImGui::Begin((std::string(TR("UPDATE_TITLE")) + "###new_version").c_str(), &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize))
+	{
+		ImGui::Text("%s %s", TR("UPDATE_AVAILABLE"), _new_version.c_str());
+		ImGui::Text("%s %s", TR("UPDATE_CURRENT"), BINOTE_VERSION);
+		ImGui::NewLine();
+		if (ImGui::Button(TR("UPDATE_DOWNLOAD")))
+		{
+			dialog::open_external(update::latest_release);
+			open = false;
+		}
+		ImGui::SameLine();
+		if (ImGui::Button(TR("UPDATE_LATER")))
+			open = false;
+	}
+	ImGui::End();
+	if (!open)
+		_new_version.clear();
+}
+
 // Table of contents window, to copy or insert
 void App::draw_toc()
 {
@@ -2149,6 +2273,10 @@ void App::draw_prefs()
 	{
 	if (ImGui::Checkbox(TR("PREF_REOPEN_LAST"), &_s.reopen_last))
 		_s.save();
+	if (ImGui::Checkbox(TR("PREF_CHECK_UPDATES"), &_s.check_updates))
+		_s.save();
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", TR("PREF_CHECK_UPDATES_HINT"));
 	ImGui::Separator();
 	ImGui::TextUnformatted(TR("PREF_HISTORY_SECTION"));
 	if (ImGui::Checkbox(TR("PREF_AUTO_SNAPSHOT"), &_s.auto_snapshot))

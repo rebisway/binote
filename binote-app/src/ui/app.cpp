@@ -24,6 +24,7 @@
 #include "common/json.h"
 #include "script/pyscript.h"
 #include "common/logger.h"
+#include <cmath>
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <map>
@@ -111,13 +112,82 @@ void App::shutdown()
 void App::remember_position()
 {
 	Doc* d = current_doc();
-	if (!d || !_has_project)
+	if (!d || !_has_project || _restore_frames > 0)		// the chapter is not back at its place yet
 		return;
+	ImGuiProseEditor* ed = outline_pane()->editor;
+	const ImGuiProsePos caret = ImGuiProse::GetCaret(ed);
 	if (util::Recent* r = _s.find_recent(_project.is_folder ? _project.source_root : _project.docs[0].src_path))
 	{
 		r->last_doc = d->rel;
-		r->last_line = ImGuiProse::GetCaret(outline_pane()->editor).Line;
+		r->last_line = caret.Line;
 	}
+	const ImGuiProseScrollAnchor view = ImGuiProse::GetScrollAnchor(ed);
+	Position p;
+	p.line = caret.Line;
+	p.column = caret.Column;
+	p.paragraph = view.Paragraph;
+	p.fraction = view.Fraction;
+	const auto old = _positions.find(d->rel);
+	if (old != _positions.end() && old->second.line == p.line && old->second.column == p.column && old->second.paragraph == p.paragraph && std::fabs(old->second.fraction - p.fraction) < 0.001f)
+		return;
+	_positions[d->rel] = p;
+	write_positions();
+}
+
+// One chapter per line: relative path | line | column | paragraph at the top of the view | part of it above the view
+void App::load_positions()
+{
+	_positions.clear();
+	std::string text;
+	if (!util::read_text(_project.meta_path("binote.positions"), text))
+		return;
+	for (const std::string& line : util::split_lines(text))
+	{
+		const size_t bar = line.find('|');
+		Position p;
+		if (bar != std::string::npos && std::sscanf(line.c_str() + bar + 1, "%d|%d|%d|%f", &p.line, &p.column, &p.paragraph, &p.fraction) == 4)
+			_positions[line.substr(0, bar)] = p;
+	}
+}
+
+void App::write_positions()
+{
+	// Never creates the data folder: it may have just been deleted
+	if (!_has_project || !util::is_directory(util::parent_path(_project.meta_path("binote.positions"))))
+		return;
+	std::string text;
+	for (const auto& e : _positions)
+	{
+		char numbers[96];
+		std::snprintf(numbers, sizeof(numbers), "|%d|%d|%d|%.4f", e.second.line, e.second.column, e.second.paragraph, e.second.fraction);
+		text += e.first + numbers + "\n";
+	}
+	util::write_text(_project.meta_path("binote.positions"), text);
+}
+
+// The position is applied once the chapter is compared and laid out (facing paragraphs include empty space): applied earlier, the scroll
+// would be limited by the previous text, or moved by that space
+void App::restore_position(const Position& p)
+{
+	_restore = p;
+	_restore_frames = 4;
+}
+
+// The text may have changed since (another program, an update): the position is kept inside it
+void App::apply_restore()
+{
+	if (_restore_frames <= 0 || _diff_due >= 0.0 || --_restore_frames > 0 || !current_doc())
+		return;
+	Pane* pane = outline_pane();
+	const int line = std::max(1, std::min(_restore.line, ImGuiProse::GetLineCount(pane->editor)));
+	int length = 0;
+	const char* text = ImGuiProse::GetLine(pane->editor, line, &length);
+	int column = std::max(0, std::min(_restore.column, length));
+	while (column > 0 && column < length && (text[column] & 0xC0) == 0x80)
+		column--;							// not inside a character
+	ImGuiProse::SetCaret(pane->editor, ImGuiProsePos(line, column), false);
+	const ImGuiProseScrollAnchor view(_restore.paragraph, _restore.fraction);
+	ImGuiProse::SetScrollAnchor(pane->editor, view);		// the other pane follows (synchronized scrolling), through the facing paragraphs
 }
 
 // Remembers the position in the project and saves the settings
@@ -177,6 +247,7 @@ std::vector<std::string> App::paragraphs(ImGuiProseEditor* editor)
 // Runs an action which would lose the unsaved changes (open, quit...): saves first, or asks, according to the settings
 void App::guard(std::function<void()> action)
 {
+	sync_dirty();
 	if (!dirty())
 	{
 		action();
@@ -286,6 +357,8 @@ void App::set_project(Project&& p)
 	load_notes();
 	load_pins();
 	_cur = -1;
+	_tag_marks.clear();
+	load_positions();
 	read_headings();
 	// Reopen at the chapter and the line where the project was left
 	const std::string key = _project.is_folder ? _project.source_root : _project.docs[0].src_path;
@@ -313,7 +386,8 @@ void App::set_project(Project&& p)
 			index = i;
 			found = true;
 		}
-	open_doc(index, found ? last_line : 0);
+	// The stored position of the chapter, when there is one, is more precise than the line of the list of recent projects
+	open_doc(index, found && !_positions.count(_project.docs[index].rel) ? last_line : 0);
 }
 
 // Headings of every chapter (the work if it exists, else the original)
@@ -443,6 +517,7 @@ bool App::open_doc(int index, int line)
 	if (!_has_project || index < 0 || index >= (int)_project.docs.size())
 		return false;
 	remember_position();
+	_restore_frames = 0;
 	Doc& d = _project.docs[index];
 	std::string src_text, dst_text;
 	bool crlf = false;
@@ -457,11 +532,13 @@ bool App::open_doc(int index, int line)
 	_saved_dst = dst_text;
 	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), ''), _saved_dst.end());
 	_dirty_recheck = -1.0;
+	_dirty_version = -1;
 	_cur = index;
 	ImGuiProse::SetText(_src.editor, src_text.c_str());
 	ImGuiProse::SetText(_dst.editor, dst_text.c_str());
 	_src.md_version = _dst.md_version = -1;
 	_s.markdown = d.is_markdown();
+	load_tags();
 	_current_para = _last_para = 0;
 	refresh_headings();
 	_diff_due = ImGui::GetTime();
@@ -475,6 +552,8 @@ bool App::open_doc(int index, int line)
 		if (!reading() && _s.sync_scroll)
 			ImGuiProse::ScrollToLine((p == &_dst ? _src : _dst).editor, line, 0.1f);
 	}
+	else if (const auto at = _positions.find(d.rel); at != _positions.end())
+		restore_position(at->second);
 	status(d.rel + (existed ? std::string() : std::string("  ") + TR("STATUS_COPY_NOT_SAVED")));
 	return true;
 }
@@ -536,6 +615,7 @@ bool App::save()
 	_saved_dst = text;
 	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), ''), _saved_dst.end());
 	refresh_modified(d);
+	remember_position();
 	status(i18n::fmt(TR("MSG_SAVED"), d->dst_path.c_str()));
 	return true;
 }
@@ -555,7 +635,10 @@ void App::reset_dest_from_source()
 {
 	if (!current_doc())
 		return;
-	const std::string text = editor_text(_src.editor);
+	// A tag may be on screen in place of the original: the original is read from its file then
+	std::string text = editor_text(_src.editor);
+	if (_tag_view >= 0)
+		util::read_text(current_doc()->src_path, text);
 	const int last = ImGuiProse::GetLineCount(_dst.editor);
 	int len = 0;
 	ImGuiProse::GetLine(_dst.editor, last, &len);
@@ -1261,6 +1344,12 @@ bool App::command(const std::vector<std::string>& a)
 	if (c == "preview" && a.size() > 2) { (a[1] == "src" ? _src : _dst).preview = a[2] == "on"; return true; }
 	if (c == "goto" && a.size() > 1) { go_to(a.size() > 2 && a[2] == "p" ? 1 : 0, std::atoi(a[1].c_str())); return true; }
 	if (c == "find" && a.size() > 1) { snprintf(_find_text, sizeof(_find_text), "%s", a[1].c_str()); _show_find = true; find_next(1); return true; }
+	if (c == "tag" && a.size() > 1) { add_tag(a[1]); return true; }
+	if (c == "tagview" && a.size() > 1) { show_tag(std::atoi(a[1].c_str())); return true; }
+	if (c == "tagoriginal") { use_tag_as_original(); _yesno_accept = true; return true; }
+	if (c == "newversion" && a.size() > 1) { _new_version = a[1]; return true; }
+	if (c == "welcome") { _s.welcome_pending = true; return true; }
+	if (c == "checkupdates") { _update.start(); return true; }
 	if (c == "history") { if (Doc* d = current_doc()) { _snapshots = History::list(d->dst_path); _snapshot_selected = -1; _show_history = true; if (a.size() > 1 && std::atoi(a[1].c_str()) < (int)_snapshots.size()) { _snapshot_selected = std::atoi(a[1].c_str()); _snapshot_diff = diff::lines(History::read(_snapshots[(size_t)_snapshot_selected]), editor_text(_dst.editor), _snapshot_only_changes); } } return true; }
 	if (c == "set" && a.size() > 2)
 	{
@@ -1650,6 +1739,23 @@ static bool same_text(std::string a, std::string b)
 }
 
 // The chapter is modified when its text differs from the one on disk: after undo has brought everything back, it is not any more
+// The editor tells only about what is typed in it: the changes made by the program (Markdown buttons, history, replacements) are seen from
+// the version of the text, so that none can be lost when the chapter is left
+void App::sync_dirty()
+{
+	Doc* d = current_doc();
+	if (!d)
+		return;
+	const int version = ImGuiProse::GetVersion(_dst.editor);
+	if (version == _dirty_version)
+		return;
+	_dirty_version = version;
+	if (d->dirty)
+		_dirty_recheck = ImGui::GetTime() + 0.4;
+	else if (!same_text(editor_text(_dst.editor), _saved_dst))
+		d->dirty = true;
+}
+
 void App::recheck_dirty()
 {
 	_dirty_recheck = -1.0;
@@ -1681,6 +1787,7 @@ void App::set_original(int index)
 		std::error_code ec;
 		std::filesystem::create_directories(std::filesystem::u8path(util::parent_path(d.src_path)), ec);
 		std::filesystem::copy_file(std::filesystem::u8path(d.dst_path), std::filesystem::u8path(d.src_path), std::filesystem::copy_options::overwrite_existing, ec);
+		std::filesystem::last_write_time(std::filesystem::u8path(d.src_path), std::filesystem::file_time_type::clock::now(), ec);
 		d.modified = false;
 		if (index == _cur)
 			open_doc(index);
@@ -1758,6 +1865,9 @@ void App::close_project()
 	_headings.clear();
 	History::set_root(std::string(), std::string());
 	ImGuiProse::SetText(_src.editor, "");
+	_tags.clear();
+	_tag_view = -1;
+	_tag_marks.clear();
 	ImGuiProse::SetText(_dst.editor, "");
 	_src.md_version = _dst.md_version = -1;
 	_diff_due = ImGui::GetTime();

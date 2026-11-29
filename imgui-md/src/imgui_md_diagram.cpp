@@ -16,6 +16,7 @@
 // [SECTION] Public API
 
 #include "imgui_md_diagram.h"
+#include <cfloat>
 #include "imgui_internal.h"
 #include <string.h>
 #include <ctype.h>

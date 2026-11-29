@@ -18,6 +18,7 @@
 // Binote - search and replace
 
 #include "project/search.h"
+#include <cstdio>
 #include <cstdlib>
 
 namespace search

@@ -18,6 +18,7 @@
 // Binote - writing style analysis
 
 #include "analysis/style.h"
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <map>

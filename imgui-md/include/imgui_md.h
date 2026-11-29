@@ -14,6 +14,7 @@
 
 #pragma once
 #include "imgui.h"
+#include <cstring>
 
 //-----------------------------------------------------------------------------
 // [SECTION] Forward declarations and configuration

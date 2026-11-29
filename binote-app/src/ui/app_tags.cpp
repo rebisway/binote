@@ -2,6 +2,7 @@
 // and one can become the original of the chapter.
 
 #include "ui/app.h"
+#include <cstdio>
 #include "common/i18n.h"
 #include <algorithm>
 #include <filesystem>

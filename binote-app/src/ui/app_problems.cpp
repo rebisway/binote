@@ -18,6 +18,7 @@
 // Binote - list of the spelling and grammar problems of the destination, with their line numbers
 
 #include "ui/app.h"
+#include <cstring>
 #include "common/i18n.h"
 #include <algorithm>
 

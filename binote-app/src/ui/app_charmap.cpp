@@ -18,6 +18,8 @@
 // Binote - table of characters: to insert the characters which are not on the keyboard
 
 #include "ui/app.h"
+#include <cstdlib>
+#include <cstdio>
 #include "common/i18n.h"
 #include <imgui_internal.h>
 #include <algorithm>

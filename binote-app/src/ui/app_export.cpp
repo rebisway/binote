@@ -18,6 +18,7 @@
 // Binote - export of the project (dialog box)
 
 #include "ui/app.h"
+#include <cstdio>
 #include "export/exporter.h"
 #include "common/i18n.h"
 #include "common/dialog.h"

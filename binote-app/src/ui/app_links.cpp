@@ -20,6 +20,7 @@
 // an anchor (#heading) goes to the heading; any other file opens with the program of the system.
 
 #include "ui/app.h"
+#include <cctype>
 #include "common/dialog.h"
 #include "common/i18n.h"
 #include "common/util.h"

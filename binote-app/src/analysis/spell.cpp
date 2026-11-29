@@ -18,6 +18,7 @@
 // Binote - spelling (Hunspell)
 
 #include "analysis/spell.h"
+#include <cstring>
 #include "common/util.h"
 #include "common/logger.h"
 #include "hunspell.hxx"

@@ -18,6 +18,7 @@
 // Binote - proper names of the project: how often each one is written, and the spellings which are probably the same name
 
 #include "ui/app.h"
+#include <cstdio>
 #include "common/i18n.h"
 #include <algorithm>
 #include <map>

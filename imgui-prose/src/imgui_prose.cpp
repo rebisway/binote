@@ -18,6 +18,9 @@
 // [SECTION] Public API
 
 #include "imgui_prose.h"
+#include <cstdio>
+#include <cmath>
+#include <cfloat>
 #include "imgui_internal.h"
 #include <string.h>
 #include <stdlib.h>

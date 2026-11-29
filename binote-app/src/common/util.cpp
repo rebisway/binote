@@ -18,6 +18,7 @@
 // Binote - paths, files, settings
 
 #include "common/util.h"
+#include <cstdio>
 #include <cctype>
 #include <algorithm>
 #include <cstdlib>

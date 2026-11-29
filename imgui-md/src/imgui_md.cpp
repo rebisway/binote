@@ -14,6 +14,8 @@
 // [SECTION] Public API
 
 #include "imgui_md.h"
+#include <cstdio>
+#include <cfloat>
 #include "imgui_internal.h"
 #include "md4c.h"
 #include <string.h>

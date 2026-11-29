@@ -18,6 +18,7 @@
 // Binote - style analysis: source against destination, and the evolution of the indication through the saved versions
 
 #include "ui/app.h"
+#include <cstdio>
 #include "common/i18n.h"
 #include <algorithm>
 

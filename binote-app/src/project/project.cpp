@@ -18,6 +18,9 @@
 // Binote - project (one file, or a folder with one chapter per file) and headings
 
 #include "project/project.h"
+#include <cstring>
+#include <cstdlib>
+#include <cstdio>
 #include <cctype>
 #include "common/util.h"
 #include "project/text.h"

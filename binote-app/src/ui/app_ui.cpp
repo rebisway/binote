@@ -18,6 +18,10 @@
 // Binote - the application: interface
 
 #include "ui/app.h"
+#include <cstring>
+#include <cstdio>
+#include <cctype>
+#include <cmath>
 #include <functional>
 #include "common/version.h"
 #include "common/i18n.h"

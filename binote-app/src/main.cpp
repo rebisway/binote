@@ -18,6 +18,8 @@
 // Binote - entry point: window, fonts, main loop
 
 #include "ui/app.h"
+#include <cstring>
+#include <cstdlib>
 #include "common/util.h"
 #include "ui/bridge.h"
 #include "common/logger.h"
@@ -213,8 +215,8 @@ static void set_ime_data(ImGuiContext*, ImGuiViewport* viewport, ImGuiPlatformIm
 		ImmReleaseContext(hwnd, himc);
 	}
 #else
-#if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
-	// GLFW 3.4 (X11 and Wayland): the candidate window follows the caret. With 3.3 the system places it by itself.
+#ifdef GLFW_IME
+	// A GLFW with input method support (X11 and Wayland): the candidate window follows the caret. Else the system places it by itself.
 	GLFWwindow* window = (GLFWwindow*)viewport->PlatformHandle;
 	if (window && data->WantVisible)
 		glfwSetPreeditCursorRectangle(window, (int)data->InputPos.x, (int)data->InputPos.y, 1, (int)data->InputLineHeight);

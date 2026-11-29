@@ -18,6 +18,7 @@
 // Binote - Python scripts
 
 #include "script/pyscript.h"
+#include <functional>
 #include "common/json.h"
 #include "common/util.h"
 #include "common/dialog.h"

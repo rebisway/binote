@@ -18,6 +18,7 @@
 // Binote - the application: documents, panes, dialogs
 
 #include "ui/app.h"
+#include <functional>
 #include "project/search.h"
 #include "common/i18n.h"
 #include "common/dialog.h"

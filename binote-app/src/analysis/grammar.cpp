@@ -18,6 +18,7 @@
 // Binote - grammar checker
 
 #include "analysis/grammar.h"
+#include <functional>
 #include <algorithm>
 #include <cctype>
 #include <cstring>

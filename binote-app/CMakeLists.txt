@@ -10,7 +10,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# Dear ImGui, GLFW, Python and the code editor come from this folder
+# Windows: the headers and libraries of GLFW and Python, and the stb headers, come from this folder (Linux: packages of the system)
 set(BINOTE_THIRD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../openpostpro/openpostpro" CACHE PATH "Folder of the third party libraries")
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third/imgui-1.92.1")
 set(IMGUI_MD_IMGUI_DIR ${IMGUI_DIR} CACHE PATH "" FORCE)
@@ -74,30 +74,42 @@ add_executable(binote
 if(WIN32)
 	target_sources(binote PRIVATE binote.rc)
 endif()
-target_include_directories(binote PRIVATE src ${IMGUI_DIR} ${IMGUI_DIR}/backends ${BINOTE_THIRD_DIR}/src/third ${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit)
+target_include_directories(binote PRIVATE src ${IMGUI_DIR} ${IMGUI_DIR}/backends ${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit)
 # ImGuiColorTextEdit (editor of the scripts) is third party code: no warnings
-set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "/w")
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w,-w>")
 # Python scripts: stable ABI (Py_LIMITED_API 3.12), so any Python >= 3.12 installed on the computer works. On Windows python3.dll is loaded when the first script runs.
 if(WIN32)
-	target_include_directories(binote PRIVATE ${BINOTE_THIRD_DIR}/src/third/python/313)
-	target_link_libraries(binote PRIVATE ${BINOTE_THIRD_DIR}/lib/python/python3.lib delayimp)
+	target_include_directories(binote PRIVATE ${BINOTE_THIRD_DIR}/src/third ${BINOTE_THIRD_DIR}/src/third/python/313)
+	target_link_libraries(binote PRIVATE ${BINOTE_THIRD_DIR}/lib/python/python3.lib delayimp
+		${BINOTE_THIRD_DIR}/lib/glfw/glfw3.lib opengl32 gdi32 shell32 user32 ole32 comdlg32 winhttp)
 	target_link_options(binote PRIVATE /DELAYLOAD:python3.dll)
 else()
-	find_package(Python3 3.12 REQUIRED COMPONENTS Development.Embed)
+	find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
 	target_include_directories(binote PRIVATE ${Python3_INCLUDE_DIRS})
-	target_link_libraries(binote PRIVATE Python3::Python)
+	# GLFW, OpenGL and the stb headers (libstb-dev, in /usr/include/stb) are packages of the system
+	find_package(glfw3 3.3 REQUIRED)
+	find_package(OpenGL REQUIRED)
+	find_package(Threads REQUIRED)
+	target_link_libraries(binote PRIVATE Python3::Python glfw OpenGL::GL Threads::Threads ${CMAKE_DL_LIBS})
 endif()
-target_link_libraries(binote PRIVATE hunspell imgui_md imgui_prose typo ${BINOTE_THIRD_DIR}/lib/glfw/glfw3.lib opengl32 gdi32 shell32 user32 ole32 comdlg32 winhttp)
+target_link_libraries(binote PRIVATE hunspell imgui_md imgui_prose typo)
 if(MSVC)
 	target_compile_options(binote PRIVATE /utf-8 /W3 /wd4244 /wd4267 /wd4996 /wd4305)
 	target_compile_definitions(binote PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
+endif()
+
+# The dictionaries which are not in the repository are downloaded during the build
+if(WIN32)
+	set(FETCH_DICTIONARIES powershell -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_SOURCE_DIR}/tools/fetch-dictionaries.ps1 -Output)
+else()
+	set(FETCH_DICTIONARIES ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/fetch_dictionaries.py)
 endif()
 
 # Resources beside the executable (copied at every build, also when only a resource changed)
 add_custom_target(binote_resources ALL
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/fonts $<TARGET_FILE_DIR:binote>/fonts
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/dict $<TARGET_FILE_DIR:binote>/dict
-	COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_SOURCE_DIR}/tools/fetch-dictionaries.ps1 -Output $<TARGET_FILE_DIR:binote>/dict
+	COMMAND ${FETCH_DICTIONARIES} $<TARGET_FILE_DIR:binote>/dict
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/icons $<TARGET_FILE_DIR:binote>/icons
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/scripts $<TARGET_FILE_DIR:binote>/scripts
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/lexicon $<TARGET_FILE_DIR:binote>/lexicon
@@ -106,3 +118,57 @@ add_custom_target(binote_resources ALL
 	COMMAND ${CMAKE_COMMAND} -E remove_directory $<TARGET_FILE_DIR:binote>/grammar-engine
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/../grammar-engine/grammar_engine $<TARGET_FILE_DIR:binote>/grammar-engine)
 add_dependencies(binote_resources binote)
+
+# ---------------------------------------------------------------------------------------------
+# Linux: installation and Debian package (see linux/build-deb.sh)
+# The program finds its resources beside the executable (through /proc/self/exe, which follows
+# the link of /usr/bin), so everything goes in /usr/lib/binote.
+# ---------------------------------------------------------------------------------------------
+if(UNIX AND NOT APPLE)
+	set(BINOTE_LIB lib/binote)
+	install(TARGETS binote RUNTIME DESTINATION ${BINOTE_LIB})
+	# taken from the folder of the build: it holds the downloaded dictionaries
+	foreach(resource fonts dict icons scripts lexicon lang typography grammar-engine)
+		install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${resource}/ DESTINATION ${BINOTE_LIB}/${resource}
+			PATTERN "__pycache__" EXCLUDE PATTERN "*.pyc" EXCLUDE)
+	endforeach()
+	install(CODE "
+		file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin\")
+		execute_process(COMMAND \${CMAKE_COMMAND} -E create_symlink ../${BINOTE_LIB}/binote \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/binote\")
+	")
+	# the desktop file has the same name as the AppStream id, so the software centers link the two
+	install(FILES linux/binote.desktop DESTINATION share/applications RENAME com.rebisway.binote.desktop)
+	install(FILES linux/binote.metainfo.xml DESTINATION share/metainfo RENAME com.rebisway.binote.metainfo.xml)
+	foreach(size 16 32 48 256)
+		install(FILES icons/binote-${size}.png DESTINATION share/icons/hicolor/${size}x${size}/apps RENAME binote.png)
+	endforeach()
+	install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE DESTINATION share/doc/binote RENAME copyright)
+
+	# the version comes from src/common/version.h
+	file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/src/common/version.h version_line REGEX "^#define BINOTE_VERSION ")
+	string(REGEX REPLACE ".*\"([^\"]+)\".*" "\\1" BINOTE_VERSION "${version_line}")
+
+	set(CPACK_PACKAGE_NAME "binote")
+	set(CPACK_PACKAGE_VERSION "${BINOTE_VERSION}")
+	set(CPACK_PACKAGE_CONTACT "Thomas Gourgnier <contact@rebisway.com>")
+	set(CPACK_PACKAGE_VENDOR "Rebisway")
+	set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Writing with spelling, grammar and style checking, version tracking and dual view rewriting")
+	set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/rebisway/binote")
+	set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+	set(CPACK_STRIP_FILES ON)
+	set(CPACK_GENERATOR "DEB")
+	set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+	set(CPACK_DEBIAN_PACKAGE_SECTION "editors")
+	set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+	# Python 3.12 or later: the program uses its stable ABI and needs the standard library
+	# libgl1: libGL.so.1 may be loaded at the start (dlopen), which the computed dependencies do not show
+	set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.12), libgl1")
+	set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "zenity | kdialog, curl, xdg-utils")
+	set(CPACK_DEBIAN_PACKAGE_SUGGESTS "git, subversion, fonts-noto-cjk")
+	# see linux/portable-python.sh
+	if(NOT CMAKE_VERSION VERSION_LESS 3.19)
+		set(CPACK_BINOTE_LINUX_DIR ${CMAKE_CURRENT_SOURCE_DIR}/linux)
+		set(CPACK_POST_BUILD_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/linux/portable_python.cmake)
+	endif()
+	include(CPack)
+endif()

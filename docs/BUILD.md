@@ -9,7 +9,7 @@
 | The folder of the third party libraries | see below |
 | Python 3.12 or later | **optional**: only to run scripts and the grammar engine; Binote runs without it |
 
-Binote is built and tested on Windows. The CMake file has a branch for other systems (Python development files, no Windows libraries) but the interface code and the link line of the third party libraries are written for Windows; Linux is not done.
+Binote is built and tested on Windows; this page is about Windows. For Linux and the Debian package, see [Building on Linux](BUILD-LINUX.md) (not tested yet).
 
 ## The third party libraries
 

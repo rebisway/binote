@@ -18,6 +18,7 @@
 // Binote - test bridge
 
 #include "ui/bridge.h"
+#include <cctype>
 #include "common/util.h"
 #include <imgui.h>
 

@@ -18,6 +18,8 @@
 // Binote - interface languages
 
 #include "common/i18n.h"
+#include <cstring>
+#include <cctype>
 #include "common/lang.h"
 #include "common/logger.h"
 #include "common/util.h"

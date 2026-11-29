@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Binote
+GenericName=Writing editor
+GenericName[fr]=Éditeur de rédaction
+GenericName[es]=Editor de redacción
+Comment=Write with spelling, grammar and style checking, version tracking and dual view rewriting
+Comment[fr]=Rédiger avec correction orthographique, grammaticale et de style, suivi de version et réécriture double vue
+Comment[es]=Redactar con corrección ortográfica, gramatical y de estilo, control de versiones y reescritura en doble vista
+Exec=binote %f
+Icon=binote
+Terminal=false
+Categories=Office;TextEditor;
+MimeType=text/markdown;text/x-markdown;text/plain;
+Keywords=writing;markdown;spelling;grammar;

@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "update_check.h"
+#include <memory>
 #include <atomic>
 #include <cctype>
 #include <thread>

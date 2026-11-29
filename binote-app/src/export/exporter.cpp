@@ -18,6 +18,7 @@
 // Binote - export of a project
 
 #include "export/exporter.h"
+#include <cctype>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

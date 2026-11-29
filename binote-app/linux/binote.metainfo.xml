@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.rebisway.binote</id>
+  <name>Binote</name>
+  <summary>Writing with grammar checking, version tracking and dual view rewriting</summary>
+  <summary xml:lang="fr">Rédaction avec correction, suivi de version et réécriture double vue</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <developer id="com.rebisway">
+    <name>Rebisway</name>
+  </developer>
+  <url type="homepage">https://github.com/rebisway/binote</url>
+  <description>
+    <p>Write text with spelling, grammar and style checking, follow its versions, and rewrite it paragraph by paragraph with the original beside the work.</p>
+  </description>
+  <launchable type="desktop-id">com.rebisway.binote.desktop</launchable>
+  <icon type="stock">binote</icon>
+  <provides>
+    <binary>binote</binary>
+  </provides>
+  <categories>
+    <category>Office</category>
+    <category>TextEditor</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

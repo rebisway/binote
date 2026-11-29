@@ -18,6 +18,7 @@
 // Binote - the application: interface
 
 #include "ui/app.h"
+#include <functional>
 #include "common/version.h"
 #include "common/i18n.h"
 #include <imgui_internal.h>

@@ -18,6 +18,7 @@
 // Binote - French typography, diff, table of contents, history
 
 #include "project/text.h"
+#include <cctype>
 #include "common/util.h"
 #include "common/i18n.h"
 #include "common/logger.h"

@@ -18,6 +18,7 @@
 // Binote - notes on paragraphs (binote.notes in the folder of the project: one line per note, doc <TAB> anchor <TAB> paragraph <TAB> text)
 
 #include "ui/app.h"
+#include "ui/dialog_buttons.h"
 #include "common/i18n.h"
 #include <algorithm>
 #include <cstdio>
@@ -165,6 +166,10 @@ void App::draw_notes()
 		if (ImGui::IsWindowAppearing())
 			ImGui::SetKeyboardFocusHere();
 		ImGui::InputTextMultiline("##note_text", _note_text, sizeof(_note_text), ImVec2(-1.0f, ImGui::GetTextLineHeight() * 6.0f));
+		if (_note_edit >= 0)
+			center_buttons({ TR("BTN_OK"), TR("BTN_CANCEL"), TR("NOTE_DELETE") });
+		else
+			center_buttons({ TR("BTN_OK"), TR("BTN_CANCEL") });
 		if (ImGui::Button(TR("BTN_OK")))
 		{
 			const Doc* d = current_doc();
@@ -187,12 +192,12 @@ void App::draw_notes()
 			}
 			ImGui::CloseCurrentPopup();
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("BTN_CANCEL")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 			ImGui::CloseCurrentPopup();
 		if (_note_edit >= 0)
 		{
-			ImGui::SameLine();
+			next_button();
 			if (ImGui::Button(TR("NOTE_DELETE")))
 			{
 				_notes.erase(_notes.begin() + _note_edit);

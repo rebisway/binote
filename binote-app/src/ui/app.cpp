@@ -533,6 +533,7 @@ bool App::open_doc(int index, int line)
 	d.dirty = false;
 	_saved_dst = dst_text;
 	_saved_dst.erase(std::remove(_saved_dst.begin(), _saved_dst.end(), '\r'), _saved_dst.end());
+	_saved_src = src_text;
 	_dirty_recheck = -1.0;
 	_dirty_version = -1;
 	_cur = index;
@@ -594,6 +595,8 @@ bool App::save()
 	Doc* d = current_doc();
 	if (!d)
 		return true;
+	if (check_disk())
+		return false;						// another program wrote the file: reload or keep first, nothing is overwritten
 	if (reading() && _edit_source)
 	{
 		if (!util::write_text(d->src_path, editor_text(_src.editor), d->crlf))
@@ -602,6 +605,8 @@ bool App::save()
 			return false;
 		}
 		_src_dirty = false;
+		_saved_src = editor_text(_src.editor);
+		_saved_src.erase(std::remove(_saved_src.begin(), _saved_src.end(), '\r'), _saved_src.end());
 		refresh_modified(d);
 		status(i18n::fmt(TR("MSG_SAVED"), d->src_path.c_str()));
 		return true;
@@ -629,6 +634,8 @@ bool App::save_as(const std::string& path)
 	if (!d || _project.is_folder)
 		return false;
 	d->dst_path = path;
+	if (!util::read_text(path, _saved_dst))		// the file chosen is replaced: it is not a change made by another program
+		_saved_dst = _saved_src;
 	return save();
 }
 
@@ -1768,6 +1775,76 @@ void App::recheck_dirty()
 		d->dirty = false;
 }
 
+bool App::check_disk()
+{
+	Doc* d = current_doc();
+	if (!d)
+		return false;
+	// A file which cannot be read (deleted, locked while it is written) is left for the next look
+	std::string original, work;
+	const bool original_changed = util::read_text(d->src_path, original) && !same_text(original, _saved_src);
+	const bool work_changed = util::exists(d->dst_path) && util::read_text(d->dst_path, work) && !same_text(work, _saved_dst);
+	if (!original_changed && !work_changed)
+		return false;
+	const bool lose = (work_changed && d->dirty) || (original_changed && _src_dirty);
+	const std::string& path = work_changed ? d->dst_path : d->src_path;
+	ask("DLG_DISK_TITLE", i18n::fmt(TR(lose ? "DLG_DISK_TEXT_LOSE" : "DLG_DISK_TEXT"), path.c_str()), "BTN_RELOAD",
+		[this, original_changed, work_changed]() { reload_from_disk(original_changed, work_changed); });
+	_yesno_cancel = TR("BTN_KEEP");
+	_yesno_cancel_action = [this, original_changed, work_changed, original, work]()
+	{
+		// The text on screen stays: what is on disk is known now, and the next save replaces it
+		Doc* doc = current_doc();
+		if (!doc)
+			return;
+		if (original_changed)
+			_saved_src = original;
+		if (work_changed)
+		{
+			_saved_dst = work;
+			doc->dirty = !same_text(editor_text(_dst.editor), _saved_dst);
+		}
+		refresh_modified(doc);
+	};
+	return true;
+}
+
+// Reads again what another program changed; the unsaved text of the work goes to the history first
+void App::reload_from_disk(bool original, bool work)
+{
+	Doc* d = current_doc();
+	if (!d)
+		return;
+	remember_position();
+	std::string text;
+	if (work && util::read_text(d->dst_path, text))
+	{
+		if (d->dirty)
+			History::add(d->dst_path, editor_text(_dst.editor), "auto");
+		ImGuiProse::SetText(_dst.editor, text.c_str());
+		_saved_dst = text;
+		d->dirty = false;
+		_dirty_recheck = -1.0;
+		_dirty_version = -1;
+		_dst.md_version = -1;
+	}
+	if (original && util::read_text(d->src_path, text))
+	{
+		ImGuiProse::SetText(_src.editor, text.c_str());
+		_saved_src = text;
+		_src_dirty = false;
+		_src.md_version = -1;
+		load_tags();
+	}
+	refresh_modified(d);
+	refresh_headings();
+	_diff_due = ImGui::GetTime();
+	_seen_src_version = _seen_dst_version = -1;
+	if (const auto at = _positions.find(d->rel); at != _positions.end())
+		restore_position(at->second);
+	status(i18n::fmt(TR("MSG_RELOADED"), d->rel.c_str()));
+}
+
 void App::refresh_modified(Doc* d)
 {
 	if (!d)
@@ -1810,6 +1887,8 @@ void App::ask(const char* title_key, const std::string& text, const char* ok_key
 		_yesno_text.replace(at, 2, "\n");
 	_yesno_ok = TR(ok_key);
 	_yesno_action = action;
+	_yesno_cancel.clear();
+	_yesno_cancel_action = nullptr;
 	_open_yesno = true;
 }
 

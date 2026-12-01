@@ -111,6 +111,7 @@ xcopy /E /I /Y /Q "$(SolutionDir)typography-engine\profiles" "$(OutDir)typograph
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\ui\bridge.h" />
+    <ClInclude Include="src\ui\dialog_buttons.h" />
     <ClInclude Include="src\ui\app.h" />
     <ClInclude Include="src\analysis\grammar.h" />
     <ClInclude Include="src\analysis\lexicon.h" />

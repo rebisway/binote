@@ -522,6 +522,8 @@ private:
 	bool _open_yesno = false, _yesno_accept = false;			// _yesno_accept: the bridge presses the button
 	std::string _yesno_title, _yesno_text, _yesno_ok;
 	std::function<void()> _yesno_action;
+	std::string _yesno_cancel;								// label of the other button, empty: Cancel
+	std::function<void()> _yesno_cancel_action;
 	void ask(const char* title_key, const std::string& text, const char* ok_key, std::function<void()> action);
 	void draw_yesno();
 	bool open_file_now(const std::string& path);
@@ -541,6 +543,11 @@ private:
 	double _dirty_recheck = -1.0;
 	int _dirty_version = -1;								// version of the work editor which was last compared with the disk
 	void recheck_dirty();
+	// The chapter on screen changed on disk by another program: asks to reload it. True when the question is asked
+	bool check_disk();
+	void reload_from_disk(bool original, bool work);
+	std::string _saved_src;									// the text of the original as it is on disk
+	double _disk_check = 0.0;								// time of the next look at the files
 	void sync_dirty();										// marks the chapter as changed after any change of its text
 	int _export_scope = 0;								// export: 0 the whole folder, 1 the file being worked on
 	int _reorder_from = -1, _reorder_to = -1;		// drag and drop in the tree, done after the tree is drawn

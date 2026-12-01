@@ -2,6 +2,7 @@
 // and one can become the original of the chapter.
 
 #include "ui/app.h"
+#include "ui/dialog_buttons.h"
 #include <cstdio>
 #include "common/i18n.h"
 #include <algorithm>
@@ -135,6 +136,7 @@ void App::use_tag_as_original()
 			status(i18n::fmt(TR("MSG_SAVE_FAILED"), doc->src_path.c_str()));
 			return;
 		}
+		_saved_src = plain(text);			// written by Binote: not a change made by another program
 		_tags = tags::list(doc->dst_path);
 		_tag_marks.erase(doc->dst_path);
 		refresh_modified(doc);
@@ -233,11 +235,12 @@ void App::draw_tag_dialog()
 	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 22.0f);
 	const bool enter = ImGui::InputText("##tagname", _tag_name, sizeof(_tag_name), ImGuiInputTextFlags_EnterReturnsTrue);
 	ImGui::BeginDisabled(_tag_name[0] == 0);
+	center_buttons({ TR("TAG_ADD"), TR("BTN_CANCEL") });
 	const bool ok = ImGui::Button(TR("TAG_ADD"));
 	ImGui::EndDisabled();
 	if ((ok || enter) && _tag_name[0] && add_tag(_tag_name))
 		ImGui::CloseCurrentPopup();
-	ImGui::SameLine();
+	next_button();
 	if (ImGui::Button(TR("BTN_CANCEL")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 		ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();

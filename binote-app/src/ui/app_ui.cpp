@@ -18,6 +18,7 @@
 // Binote - the application: interface
 
 #include "ui/app.h"
+#include "ui/dialog_buttons.h"
 #include <cstring>
 #include <cstdio>
 #include <cctype>
@@ -91,6 +92,13 @@ void App::frame()
 	apply_restore();
 	if (_dirty_recheck >= 0.0 && now >= _dirty_recheck)
 		recheck_dirty();
+	// Files changed by another program: looked at every second, when no other question is on screen
+	if (now >= _disk_check)
+	{
+		_disk_check = now + 1.0;
+		if (!_open_yesno && !_open_confirm && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+			check_disk();
+	}
 	if (!_s.python_seen && !_s.welcome_pending && ImGui::GetFrameCount() > 2)
 	{
 		// First start: say that Python is needed for the scripts, if it is missing
@@ -1517,20 +1525,26 @@ void App::draw_dialogs()
 		ImGui::TextUnformatted(_yesno_text.c_str());
 		ImGui::PopTextWrapPos();
 		ImGui::Separator();
+		center_buttons({ _yesno_ok.c_str(), _yesno_cancel.empty() ? TR("BTN_CANCEL") : _yesno_cancel.c_str() });
 		if (ImGui::Button(_yesno_ok.c_str()) || _yesno_accept)
 		{
 			_yesno_accept = false;
 			std::function<void()> action = _yesno_action;
 			_yesno_action = nullptr;
+			_yesno_cancel_action = nullptr;
 			ImGui::CloseCurrentPopup();
 			if (action)
 				action();
 		}
-		ImGui::SameLine();
-		if (ImGui::Button(TR("BTN_CANCEL")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+		next_button();
+		if (ImGui::Button(_yesno_cancel.empty() ? TR("BTN_CANCEL") : _yesno_cancel.c_str()) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 		{
+			std::function<void()> action = _yesno_cancel_action;
 			_yesno_action = nullptr;
+			_yesno_cancel_action = nullptr;
 			ImGui::CloseCurrentPopup();
+			if (action)
+				action();
 		}
 		ImGui::EndPopup();
 	}
@@ -1544,12 +1558,14 @@ void App::draw_dialogs()
 		ImGui::TextUnformatted(TR("DLG_PYTHON_PATH"));
 		ImGui::PopTextWrapPos();
 		ImGui::Spacing();
+		center_buttons({ TR("DLG_PYTHON_OPEN") });
 		if (ImGui::Button(TR("DLG_PYTHON_OPEN")))
 			dialog::open_external("https://www.python.org/downloads/");
 		ImGui::Spacing();
 		if (ImGui::Checkbox(TR("DLG_PYTHON_NEVER"), &_s.python_never))
 			_s.save();
 		ImGui::Separator();
+		center_buttons({ TR("BTN_CLOSE") }, 120.0f);
 		if (ImGui::Button(TR("BTN_CLOSE"), ImVec2(120.0f, 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 			ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
@@ -1565,12 +1581,13 @@ void App::draw_dialogs()
 			ImGui::SetKeyboardFocusHere();
 		ImGui::InputInt("##pin", &_pin_value, 1, 10);
 		const bool enter = ImGui::IsItemFocused() && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+		center_buttons({ TR("OK"), TR("BTN_CANCEL") });
 		if (enter || ImGui::Button(TR("OK")))
 		{
 			apply_pin(_pin_from_src ? _pin_para : _pin_value, _pin_from_src ? _pin_value : _pin_para);
 			ImGui::CloseCurrentPopup();
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("BTN_CANCEL")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 			ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
@@ -1581,6 +1598,7 @@ void App::draw_dialogs()
 	{
 		ImGui::TextUnformatted(_confirm_text.c_str());
 		ImGui::Spacing();
+		center_buttons({ TR("BTN_SAVE"), TR("BTN_DONT_SAVE"), TR("BTN_CANCEL") });
 		if (ImGui::Button(TR("BTN_SAVE")))
 		{
 			ImGui::CloseCurrentPopup();
@@ -1588,7 +1606,7 @@ void App::draw_dialogs()
 				_after_confirm();
 			_after_confirm = nullptr;
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("BTN_DONT_SAVE")))
 		{
 			ImGui::CloseCurrentPopup();
@@ -1598,7 +1616,7 @@ void App::draw_dialogs()
 				_after_confirm();
 			_after_confirm = nullptr;
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("BTN_CANCEL")))
 		{
 			ImGui::CloseCurrentPopup();
@@ -1621,12 +1639,13 @@ void App::draw_dialogs()
 		// The value follows what is typed (with EnterReturnsTrue it was only taken at Enter, so a click on OK used the old one)
 		ImGui::InputInt("##goto", &_goto_value, 1, 10);
 		const bool enter = ImGui::IsItemFocused() && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+		center_buttons({ TR("OK"), TR("BTN_CANCEL") });
 		if (enter || ImGui::Button(TR("OK")))
 		{
 			go_to(_goto_kind, _goto_value);
 			ImGui::CloseCurrentPopup();
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("BTN_CANCEL")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 			ImGui::CloseCurrentPopup();
 		ImGui::EndPopup();
@@ -1647,6 +1666,7 @@ void App::draw_dialogs()
 		if (ImGui::Button(TR("BTN_BROWSE")) && dialog::pick_folder_dialog(_dest_input, picked))
 			_dest_input = picked;
 		ImGui::Spacing();
+		center_buttons({ TR("OK"), TR("BTN_CANCEL") });
 		if (ImGui::Button(TR("OK")) && !_dest_input.empty())
 		{
 			ImGui::CloseCurrentPopup();
@@ -1678,7 +1698,7 @@ void App::draw_dialogs()
 				});
 			}
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("BTN_CANCEL")))
 		{
 			_dest_folder.clear();
@@ -2019,10 +2039,12 @@ void App::draw_welcome()
 		ImGui::TextUnformatted(TR("DLG_PYTHON_PATH"));
 		ImGui::PopTextWrapPos();
 		ImGui::Spacing();
+		center_buttons({ TR("DLG_PYTHON_OPEN") });
 		if (ImGui::Button(TR("DLG_PYTHON_OPEN")))
 			dialog::open_external("https://www.python.org/downloads/");
 	}
 	ImGui::Separator();
+	center_buttons({ "OK" }, ImGui::GetFontSize() * 7.0f);
 	if (ImGui::Button("OK", ImVec2(ImGui::GetFontSize() * 7.0f, 0.0f)))
 	{
 		_s.welcome_pending = false;
@@ -2064,12 +2086,13 @@ void App::draw_new_version()
 		ImGui::Text("%s %s", TR("UPDATE_AVAILABLE"), _new_version.c_str());
 		ImGui::Text("%s %s", TR("UPDATE_CURRENT"), BINOTE_VERSION);
 		ImGui::NewLine();
+		center_buttons({ TR("UPDATE_DOWNLOAD"), TR("UPDATE_LATER") });
 		if (ImGui::Button(TR("UPDATE_DOWNLOAD")))
 		{
 			dialog::open_external(update::latest_release);
 			open = false;
 		}
-		ImGui::SameLine();
+		next_button();
 		if (ImGui::Button(TR("UPDATE_LATER")))
 			open = false;
 	}
@@ -2404,6 +2427,7 @@ void App::draw_prefs()
 	}
 	ImGui::Spacing();
 	ImGui::Separator();
+	center_buttons({ TR("BTN_CLOSE") });
 	if (ImGui::Button(TR("BTN_CLOSE")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 		ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();

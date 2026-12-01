@@ -170,6 +170,13 @@ The **Contents** button of the toolbar (or **Tools > Generate the table of conte
 
 ![Character map](images/character-map.png)
 
+### Files changed by another program
+
+When the file of the chapter on screen (the work or its original) is changed by another program (another editor, `git pull`, `svn update`, a synchronised folder), Binote **asks whether to reload it**. It looks every second, and always before saving, so that nothing is overwritten without a question.
+
+- **Reload**: the text of the disk replaces the one on screen. Unsaved changes of the work are first kept in the history.
+- **Keep my text**: nothing changes on screen; the next save replaces the file. The question comes back only after another change.
+
 ## Spelling and grammar
 
 - **Ctrl+F7** switches the spell checker (Hunspell) on and off, **Ctrl+F8** the grammar checker; the **Ab** and **Gr** buttons at the right of the status bar do the same. Mistakes are underlined in the work: red for spelling, blue for grammar.

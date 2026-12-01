@@ -18,6 +18,7 @@
 // Binote - export of the project (dialog box)
 
 #include "ui/app.h"
+#include "ui/dialog_buttons.h"
 #include <cstdio>
 #include "export/exporter.h"
 #include "common/i18n.h"
@@ -134,6 +135,7 @@ void App::draw_export()
 	if (!_export_message.empty())
 		ImGui::TextWrapped("%s", _export_message.c_str());
 	ImGui::Spacing();
+	center_buttons({ TR("EXPORT_DO"), TR("BTN_CANCEL"), TR("EXPORT_OPEN_FOLDER") }, 120.0f);
 	if (ImGui::Button(TR("EXPORT_DO"), ImVec2(120.0f, 0.0f)))
 	{
 		std::vector<exporter::Chapter> chapters;
@@ -174,11 +176,11 @@ void App::draw_export()
 		else
 			_export_message = error;
 	}
-	ImGui::SameLine();
+	next_button();
 	if (ImGui::Button(TR("BTN_CANCEL"), ImVec2(120.0f, 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
 		ImGui::CloseCurrentPopup();
-	ImGui::SameLine();
-	if (ImGui::Button(TR("EXPORT_OPEN_FOLDER")) && !_export_path.empty())
+	next_button();
+	if (ImGui::Button(TR("EXPORT_OPEN_FOLDER"), ImVec2(std::max(120.0f, ImGui::CalcTextSize(TR("EXPORT_OPEN_FOLDER")).x + ImGui::GetStyle().FramePadding.x * 2.0f), 0.0f)) && !_export_path.empty())
 		dialog::open_folder(util::parent_path(_export_path));
 	ImGui::EndPopup();
 }

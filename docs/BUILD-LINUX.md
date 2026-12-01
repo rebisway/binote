@@ -1,6 +1,6 @@
 # Building Binote on Linux
 
-**Not tested yet**: the Linux build was written on Windows and has not been compiled on a Linux system.
+Binote builds on Linux, and its Debian package has been tested.
 
 ## Debian package
 

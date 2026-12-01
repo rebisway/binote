@@ -4,7 +4,7 @@
 
 **Binote est un éditeur de bureau pour rédiger et réécrire un texte en double vue, avec correction orthographique, grammaticale et de style et suivi des versions.**
 
-**[Télécharger la dernière version](https://github.com/rebisway/binote/releases/latest)** (Windows, installateur ou zip).
+**[Télécharger la dernière version](https://github.com/rebisway/binote/releases/latest)** (Windows, installateur ou zip). Sous Linux, [créez le paquet Debian](docs/BUILD-LINUX.md) à partir des sources (page en anglais).
 
 Texte brut ou Markdown, un seul fichier ou un livre entier (un fichier par chapitre). Tout se passe sur votre ordinateur : pas de compte, pas d'envoi de texte, pas de modèle d'IA. La seule requête réseau est la recherche d'une nouvelle version au démarrage, que les préférences désactivent.
 
@@ -32,7 +32,7 @@ Texte japonais et chinois, en double vue (les premières lignes de *Je suis un c
 
 ## Pour commencer
 
-1. [Téléchargez la dernière version](https://github.com/rebisway/binote/releases/latest), installez-la ou décompressez-la, et lancez `binote.exe` (l'installateur n'est pas signé : Windows SmartScreen peut demander une confirmation). Python 3.12 ou plus récent est facultatif, pour les scripts et le correcteur grammatical complet. Pour compiler vous-même, voir la section de compilation plus bas.
+1. [Téléchargez la dernière version](https://github.com/rebisway/binote/releases/latest), installez-la ou décompressez-la, et lancez `binote.exe` (l'installateur n'est pas signé : Windows SmartScreen peut demander une confirmation). Python 3.12 ou plus récent est facultatif, pour les scripts et le correcteur grammatical complet. Pour compiler vous-même, voir la section de compilation plus bas ; sous Linux, un script crée le paquet Debian ([compilation sous Linux](docs/BUILD-LINUX.md), en anglais).
 2. **Fichier > Ouvrir un fichier** (un `.md` ou un `.txt`) ou **Ouvrir un dossier** (un fichier par chapitre). Vous travaillez dans ces fichiers ; Binote garde une copie des originaux, son fichier de projet et l'historique dans un dossier caché `.src`. **Fichier > Nouveau fichier** (Ctrl+N) part d'une page blanche.
 3. Écrivez dans le volet *Travail*. La liste déroulante de la barre d'outils choisit la vue ; **Ctrl+F7** et **Ctrl+F8** activent l'orthographe et la grammaire ; **F7** corrige la typographie du paragraphe.
 
@@ -48,7 +48,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-Dear ImGui et ImGuiColorTextEdit sont dans `third/`, Hunspell dans `binote-app/third`. GLFW et les en-têtes de Python sont lus dans le dossier donné par `BINOTE_THIRD_DIR` (CMake) ou `ThirdPartyDir` (Visual Studio). **Python 3.12 ou plus récent est facultatif** : il est chargé la première fois qu'un script ou le correcteur grammatical sert. Le dossier `grammar-engine` est copié à côté de l'exécutable par la compilation. Binote est compilé et testé sous Windows. Tous les détails sont dans [docs/BUILD.md](docs/BUILD.md) (en anglais).
+Dear ImGui et ImGuiColorTextEdit sont dans `third/`, Hunspell dans `binote-app/third`. GLFW et les en-têtes de Python sont lus dans le dossier donné par `BINOTE_THIRD_DIR` (CMake) ou `ThirdPartyDir` (Visual Studio). **Python 3.12 ou plus récent est facultatif** : il est chargé la première fois qu'un script ou le correcteur grammatical sert. Le dossier `grammar-engine` est copié à côté de l'exécutable par la compilation. Binote fonctionne sous Windows et Linux. Tous les détails sont dans [docs/BUILD.md](docs/BUILD.md) (Windows) et [docs/BUILD-LINUX.md](docs/BUILD-LINUX.md) (Linux, paquet Debian), en anglais.
 
 ## Documentation
 
@@ -57,6 +57,7 @@ La documentation est en anglais, sauf la référence de l'API du moteur grammati
 - [Manuel de l'utilisateur](docs/MANUAL.md)
 - [Architecture](docs/ARCHITECTURE.md) : l'organisation de `binote-app/src`, le flux de données, la passerelle vers Python
 - [Compilation](docs/BUILD.md) : prérequis, bibliothèques tierces, CMake, Visual Studio
+- [Compilation sous Linux](docs/BUILD-LINUX.md) (en anglais) : le paquet Debian
 - [Tests](docs/TESTING.md) : le pont de test et ses commandes, les tests du moteur, les captures d'écran
 - [Langues de l'interface](docs/LANGUAGES.md) : le format des fichiers de langue, comment ajouter une langue
 - [Scripts](binote-app/scripts/README_scripts.txt) : le contrat d'un script

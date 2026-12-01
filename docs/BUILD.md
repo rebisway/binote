@@ -9,7 +9,7 @@
 | The folder of the third party libraries | see below |
 | Python 3.12 or later | **optional**: only to run scripts and the grammar engine; Binote runs without it |
 
-Binote is built and tested on Windows; this page is about Windows. For Linux and the Debian package, see [Building on Linux](BUILD-LINUX.md) (not tested yet).
+Binote runs on Windows and Linux; this page is about Windows. For Linux and the Debian package, see [Building on Linux](BUILD-LINUX.md).
 
 ## The third party libraries
 

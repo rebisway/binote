@@ -67,11 +67,6 @@ public:
 	// original is kept in the hidden folder .src: it is the "Original" view. binote.json, the notes and the history of the changes are kept there too.
 	bool in_place() const { return !config_source.empty(); }
 	std::string data_folder() const { return meta_dir; }			// .src
-	// The old way: the work in another folder (dst). Such a project (or file) is migrated before it is opened.
-	static bool is_legacy_folder(const std::string& folder);
-	static bool migrate_folder(const std::string& folder, std::string& report);
-	static bool is_legacy_file(const std::string& file, const std::string& destination_file);
-	static bool migrate_file(const std::string& file, const std::string& destination_file, std::string& report);
 	void update_modified();											// sets Doc::modified of every chapter (the work compared with the original)
 	void auto_exclude(const std::string& rel);						// a file written by Binote in the folder (export, table of contents) is not a chapter
 	bool delete_data(std::string& error);							// removes .src: the originals, binote.json, notes, history. The work is not touched.

@@ -274,18 +274,6 @@ bool App::open_file_path(const std::string& path, const std::string& destination
 		for (const util::Recent& r : _s.recents)
 			if (r.source == path)
 				dest = r.destination;
-	// The old way: the work was in another file. It is moved to the file itself first (nothing is deleted).
-	if (Project::is_legacy_file(path, dest))
-	{
-		ask("DLG_MIGRATE_TITLE", TR("DLG_MIGRATE_TEXT_FILE"), "BTN_MIGRATE", [this, path, dest]()
-		{
-			std::string report;
-			Project::migrate_file(path, dest, report);
-			status(i18n::fmt(TR("MSG_MIGRATED"), report.c_str()));
-			open_file_now(path);
-		});
-		return true;
-	}
 	return open_file_now(path);
 }
 
@@ -303,8 +291,7 @@ bool App::open_file_now(const std::string& path)
 	return true;
 }
 
-// Opens a folder of chapters. The files of the folder are the work, a copy of each one is kept in the hidden folder .src. A project made the old way
-// (the work in a dst folder) is migrated first, after a question.
+// Opens a folder of chapters. The files of the folder are the work, a copy of each one is kept in the hidden folder .src.
 bool App::open_folder_path(const std::string& path, const std::string& destination)
 {
 	(void)destination;
@@ -312,21 +299,6 @@ bool App::open_folder_path(const std::string& path, const std::string& destinati
 	{
 		status(i18n::fmt(TR("MSG_FOLDER_NOT_FOUND"), path.c_str()));
 		return false;
-	}
-	if (Project::is_legacy_folder(path))
-	{
-		ask("DLG_MIGRATE_TITLE", TR("DLG_MIGRATE_TEXT_FOLDER"), "BTN_MIGRATE", [this, path]()
-		{
-			std::string report;
-			if (!Project::migrate_folder(path, report))
-			{
-				status(i18n::fmt(TR("MSG_DATA_ERROR"), report.c_str()));
-				return;
-			}
-			status(i18n::fmt(TR("MSG_MIGRATED"), report.c_str()));
-			open_folder_now(path);
-		});
-		return true;
 	}
 	return open_folder_now(path);
 }

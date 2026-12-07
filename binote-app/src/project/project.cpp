@@ -260,6 +260,8 @@ namespace
 					p.config_order = items;
 				else if (key == "Excluded")
 					p.config_excluded = items;
+				else if (key == "NotExported")
+					p.config_annex = items;
 			}
 			else
 			{
@@ -454,8 +456,30 @@ void Project::refresh()
 				hide_if_dotted(d.src_path);
 			fs::copy_file(fs::u8path(d.dst_path), fs::u8path(d.src_path), ec);
 		}
+		d.annex = std::find(config_annex.begin(), config_annex.end(), f) != config_annex.end();
 		docs.push_back(d);
 	}
+}
+
+// A working document stays in the tree and is edited like a chapter
+void Project::set_annex(int index, bool on)
+{
+	if (!is_folder || index < 0 || index >= (int)docs.size())
+		return;
+	docs[index].annex = on;
+	const std::string& rel = docs[index].rel;
+	config_annex.erase(std::remove(config_annex.begin(), config_annex.end(), rel), config_annex.end());
+	if (on)
+		config_annex.push_back(rel);
+	config_order.clear();
+	for (const Doc& d : docs)
+		config_order.push_back(d.rel);
+	save_config();
+}
+
+int Project::chapter_count() const
+{
+	return (int)std::count_if(docs.begin(), docs.end(), [](const Doc& d) { return !d.annex; });
 }
 
 // Takes a chapter out of the project: the file stays where it is, it is only not listed, exported or searched any more
@@ -551,6 +575,13 @@ void Project::save_config() const
 		o += ",\n  \"Excluded\": [";
 		for (size_t i = 0; i < config_excluded.size(); i++)
 			o += std::string(i ? "," : "") + "\n    \"" + json_escape(config_excluded[i]) + "\"";
+		o += "\n  ]";
+	}
+	if (!config_annex.empty())
+	{
+		o += ",\n  \"NotExported\": [";
+		for (size_t i = 0; i < config_annex.size(); i++)
+			o += std::string(i ? "," : "") + "\n    \"" + json_escape(config_annex[i]) + "\"";
 		o += "\n  ]";
 	}
 	o += "\n}\n";

@@ -1758,7 +1758,7 @@ void App::draw_find()
 	}
 	ImGui::SetNextItemWidth(field_w);
 	const std::string before = _find_text;
-	const bool enter = ImGui::InputTextWithHint("##find", TR("FIND_HINT"), _find_text, sizeof(_find_text), ImGuiInputTextFlags_EnterReturnsTrue);
+	const bool enter = ImGui::InputTextWithHint("##find", TR("FIND_HINT"), _find_text, sizeof(_find_text), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
 	if (ImGui::IsItemActive())
 		_find_field = 0;
 	if (before != _find_text)

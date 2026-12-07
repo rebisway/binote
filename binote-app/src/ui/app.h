@@ -449,6 +449,7 @@ private:
 	std::vector<Pin> _pins;
 	std::string pins_path() const;
 	void load_pins();
+	std::string pin_key() const;		// pins belong to the pair on screen: the chapter, or the chapter and the tag it is compared with
 	void save_pins();
 	std::vector<std::pair<int, int>> locate_pins(const std::vector<std::string>& src, const std::vector<std::string>& dst);
 	void pin_here();

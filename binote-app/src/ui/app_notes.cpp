@@ -309,6 +309,14 @@ static int locate_para(const std::vector<std::string>& paras, const std::string&
 	return best;
 }
 
+std::string App::pin_key() const
+{
+	if (_cur < 0 || _cur >= (int)_project.docs.size())
+		return std::string();
+	const std::string& rel = _project.docs[(size_t)_cur].rel;
+	return _tag_view >= 0 && _tag_view < (int)_tags.size() ? rel + "|" + _tags[(size_t)_tag_view].name : rel;
+}
+
 // Pins of the current document as (source paragraph, destination paragraph), found again by the text of the paragraphs
 std::vector<std::pair<int, int>> App::locate_pins(const std::vector<std::string>& src, const std::vector<std::string>& dst)
 {
@@ -318,7 +326,7 @@ std::vector<std::pair<int, int>> App::locate_pins(const std::vector<std::string>
 		return out;
 	for (const Pin& p : _pins)
 	{
-		if (p.doc != d->rel)
+		if (p.doc != pin_key())
 			continue;
 		const int a = locate_para(src, p.src_anchor, p.src_para), b = locate_para(dst, p.dst_anchor, p.dst_para);
 		if (a >= 0 && b >= 0)
@@ -349,9 +357,9 @@ void App::apply_pin(int a, int b)
 	if (!d || a < 1 || b < 1 || a > (int)src.size() || b > (int)dst.size())
 		return;
 	for (size_t i = _pins.size(); i-- > 0;)
-		if (_pins[i].doc == d->rel && (locate_para(src, _pins[i].src_anchor, _pins[i].src_para) == a - 1 || locate_para(dst, _pins[i].dst_anchor, _pins[i].dst_para) == b - 1))
+		if (_pins[i].doc == pin_key() && (locate_para(src, _pins[i].src_anchor, _pins[i].src_para) == a - 1 || locate_para(dst, _pins[i].dst_anchor, _pins[i].dst_para) == b - 1))
 			_pins.erase(_pins.begin() + (long)i);
-	_pins.push_back({ d->rel, note_anchor(src[(size_t)a - 1]), note_anchor(dst[(size_t)b - 1]), a, b });
+	_pins.push_back({ pin_key(), note_anchor(src[(size_t)a - 1]), note_anchor(dst[(size_t)b - 1]), a, b });
 	save_pins();
 	_diff_due = ImGui::GetTime();
 	status(i18n::fmt(TR("MSG_PINNED"), a, b));
@@ -364,7 +372,7 @@ void App::clear_pins()
 	if (!d)
 		return;
 	for (size_t i = _pins.size(); i-- > 0;)
-		if (_pins[i].doc == d->rel)
+		if (_pins[i].doc == pin_key())
 			_pins.erase(_pins.begin() + (long)i);
 	save_pins();
 	_diff_due = ImGui::GetTime();

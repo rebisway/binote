@@ -72,6 +72,11 @@ bool App::add_tag(const std::string& name)
 		status(i18n::fmt(TR("MSG_TAG_EXISTS"), name.c_str()));
 		return false;
 	}
+	// A new tag starts a new series of changes: no pin, even if a deleted tag had the same name
+	for (size_t i = _pins.size(); i-- > 0;)
+		if (_pins[i].doc == d->rel + "|" + name)
+			_pins.erase(_pins.begin() + (long)i);
+	save_pins();
 	_tags = tags::list(d->dst_path);
 	_tag_view = -1;
 	_tag_marks.erase(d->dst_path);
@@ -137,6 +142,15 @@ void App::use_tag_as_original()
 			return;
 		}
 		_saved_src = plain(text);			// written by Binote: not a change made by another program
+		// The pins of the tag become those of the original; the ones of the previous original go away
+		const std::string of_tag = doc->rel + "|" + _tags[(size_t)index].name;
+		for (size_t i = _pins.size(); i-- > 0;)
+			if (_pins[i].doc == doc->rel)
+				_pins.erase(_pins.begin() + (long)i);
+		for (Pin& p : _pins)
+			if (p.doc == of_tag)
+				p.doc = doc->rel;
+		save_pins();
 		_tags = tags::list(doc->dst_path);
 		_tag_marks.erase(doc->dst_path);
 		refresh_modified(doc);

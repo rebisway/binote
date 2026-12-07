@@ -510,6 +510,7 @@ private:
 	ImGuiProseEditor* format_editor() const;
 	void md_wrap(const char* left, const char* right);		// bold, italic, strikethrough, code
 	void md_lines(int kind, int level);						// 1 heading (level 0: normal text), 2 bullets, 3 numbers, 4 quote, 5 tasks
+	void copy_plain();										// the selection without its Markdown marks
 	void md_link();
 	void md_code_block();
 	void md_rule();

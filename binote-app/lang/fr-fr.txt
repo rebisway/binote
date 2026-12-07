@@ -654,3 +654,7 @@ CHARMAP_FONT_DEFAULT=Police de l'interface
 PREF_FONT_CJK=Police chinois / japonais / coréen
 FONT_CJK_AUTO=Automatique (polices du système)
 FONT_CJK_NONE=Aucune
+MENU_CUT=Couper
+MENU_COPY=Copier
+MENU_PASTE=Coller
+MENU_COPY_PLAIN=Copier sans Markdown

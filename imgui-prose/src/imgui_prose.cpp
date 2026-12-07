@@ -952,7 +952,7 @@ static void ImGuiProse_HandleKeys(ImGuiProseEditor* ed, const ImGuiProseConfig& 
         ed->CaretLine = ed->Lines.Size - 1;
         ed->CaretCol = ed->Lines[ed->CaretLine].Size;
     }
-    if (ctrl && (ImGui::IsKeyPressed(ImGuiKey_C, false) || ImGui::IsKeyPressed(ImGuiKey_Insert, false)))
+    if (ctrl && !shift && (ImGui::IsKeyPressed(ImGuiKey_C, false) || ImGui::IsKeyPressed(ImGuiKey_Insert, false)))
         ImGuiProse_Copy(ed);
     if (!read_only && ctrl && ImGui::IsKeyPressed(ImGuiKey_X, false))
     {
@@ -1760,4 +1760,24 @@ void ImGuiProse::SetSpans(ImGuiProseEditor* ed, const ImGuiProseSpan* spans, int
         memcpy(ed->Spans.Data, spans, count * sizeof(ImGuiProseSpan));
         qsort(ed->Spans.Data, count, sizeof(ImGuiProseSpan), ImGuiProse_SpanCompare);
     }
+}
+
+void ImGuiProse::Copy(ImGuiProseEditor* editor)
+{
+    ImGuiProse_Copy(editor);
+}
+
+void ImGuiProse::Cut(ImGuiProseEditor* editor)
+{
+    if (!ImGuiProse_HasSelection(editor))
+        return;
+    ImGuiProse_Copy(editor);
+    ImGuiProse_DeleteSelection(editor, 0);
+}
+
+void ImGuiProse::Paste(ImGuiProseEditor* editor)
+{
+    const char* clip = ImGui::GetClipboardText();
+    if (clip && clip[0])
+        ImGuiProse_Insert(editor, clip, (int)strlen(clip), 0, ImGuiProseConfig());
 }

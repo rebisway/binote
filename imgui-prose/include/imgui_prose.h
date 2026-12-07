@@ -1,4 +1,4 @@
-﻿// imgui_prose - www.rebisway.com - contact@rebisway.com
+// imgui_prose - www.rebisway.com - contact@rebisway.com
 // Copyright (c) 2026 Thomas Gourgnier
 // SPDX-License-Identifier: MIT
 //
@@ -220,6 +220,11 @@ namespace ImGuiProse
     IMGUI_PROSE_API void                Replace(ImGuiProseEditor* editor, ImGuiProsePos start, ImGuiProsePos end, const char* text, const char* text_end = NULL);
     IMGUI_PROSE_API bool                Undo(ImGuiProseEditor* editor);
     IMGUI_PROSE_API bool                Redo(ImGuiProseEditor* editor);
+
+    // Clipboard (the same as Ctrl+C, Ctrl+X, Ctrl+V). Cut and Paste are undoable. Copy and Cut do nothing without a selection.
+    IMGUI_PROSE_API void                Copy(ImGuiProseEditor* editor);
+    IMGUI_PROSE_API void                Cut(ImGuiProseEditor* editor);
+    IMGUI_PROSE_API void                Paste(ImGuiProseEditor* editor);
 
     // Caret and selection
     IMGUI_PROSE_API ImGuiProsePos       GetCaret(ImGuiProseEditor* editor);

@@ -252,6 +252,7 @@ void App::handle_shortcuts()
 		else if (pressed(ImGuiKey_Minus) || pressed(ImGuiKey_KeypadSubtract) || pressed(ImGuiKey_6)) { _s.font_size = std::max(10.0f, _s.font_size - 1.0f); _s.save(); }
 		else if (pressed(ImGuiKey_Space) && shift) insert_text(typography::NBSP);
 			else if (pressed(ImGuiKey_U) && shift) _show_charmap = true;
+			else if (pressed(ImGuiKey_C) && shift) copy_plain();
 		if (io.MouseWheel != 0.0f)
 		{
 			_s.font_size = std::max(10.0f, std::min(40.0f, _s.font_size + (io.MouseWheel > 0 ? 1.0f : -1.0f)));
@@ -351,6 +352,18 @@ void App::draw_menu()
 			ImGuiProse::Undo(_dst.editor);
 		if (ImGui::MenuItem(TR("MENU_REDO"), "Ctrl+Y"))
 			ImGuiProse::Redo(_dst.editor);
+		ImGui::Separator();
+		{
+			// Copy from the active pane; cut and paste only where it can be written
+			ImGuiProseEditor* ed = (_active ? _active : &_dst)->editor;
+			const bool writable = ed == format_editor();
+			ImGuiProsePos a, b;
+			const bool selected = ImGuiProse::GetSelection(ed, &a, &b);
+			if (ImGui::MenuItem(TR("MENU_CUT"), "Ctrl+X", false, writable && selected)) ImGuiProse::Cut(ed);
+			if (ImGui::MenuItem(TR("MENU_COPY"), "Ctrl+C", false, selected)) ImGuiProse::Copy(ed);
+			if (ImGui::MenuItem(TR("MENU_PASTE"), "Ctrl+V", false, writable)) ImGuiProse::Paste(ed);
+			if (ImGui::MenuItem(TR("MENU_COPY_PLAIN"), "Ctrl+Shift+C", false, selected)) copy_plain();
+		}
 		ImGui::Separator();
 		if (ImGui::MenuItem(TR("MENU_FIND"), "Ctrl+F")) { _show_find = true; _find_focus = true; }
 		if (ImGui::MenuItem(TR("MENU_FIND_NEXT"), "F3")) find_next(1);

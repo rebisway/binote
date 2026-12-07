@@ -645,3 +645,7 @@ CHARMAP_FONT_DEFAULT=Fuente de la interfaz
 PREF_FONT_CJK=Fuente chino / japonés / coreano
 FONT_CJK_AUTO=Automática (fuentes del sistema)
 FONT_CJK_NONE=Ninguna
+MENU_CUT=Cortar
+MENU_COPY=Copiar
+MENU_PASTE=Pegar
+MENU_COPY_PLAIN=Copiar sin Markdown

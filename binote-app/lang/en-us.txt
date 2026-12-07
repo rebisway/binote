@@ -654,3 +654,7 @@ CHARMAP_FONT_DEFAULT=Interface font
 PREF_FONT_CJK=Chinese / Japanese / Korean font
 FONT_CJK_AUTO=Automatic (system fonts)
 FONT_CJK_NONE=None
+MENU_CUT=Cut
+MENU_COPY=Copy
+MENU_PASTE=Paste
+MENU_COPY_PLAIN=Copy without Markdown

@@ -19,6 +19,7 @@
 
 #include "ui/app.h"
 #include "common/i18n.h"
+#include "export/exporter.h"
 #include <algorithm>
 #include <cctype>
 
@@ -483,4 +484,48 @@ bool App::draw_format_buttons()
 	if (button("\xE2\x80\x94", "FMT_RULE", "")) md_rule();													// em dash
 	ImGui::EndDisabled();
 	return true;
+}
+
+// Copies the selection of the active pane as plain text: each line is read as Markdown and only its text is kept
+// (list markers stay, they are part of the sentence for a reader; code blocks stay as they are).
+void App::copy_plain()
+{
+	ImGuiProseEditor* ed = (_active ? _active : &_dst)->editor;
+	ImGuiProsePos a, b;
+	if (!ImGuiProse::GetSelection(ed, &a, &b))
+		return;
+	std::string out;
+	bool in_fence = false;
+	for (int l = a.Line; l <= b.Line; l++)
+	{
+		std::string line = line_of(ed, l);
+		if (l == b.Line)
+			line.resize(std::min(line.size(), (size_t)b.Column));
+		if (l == a.Line)
+			line.erase(0, std::min(line.size(), (size_t)a.Column));
+		const size_t start = line.find_first_not_of(" \t");
+		const std::string t = start == std::string::npos ? std::string() : line.substr(start);
+		if (starts_with(t, "```") || starts_with(t, "~~~"))
+		{
+			in_fence = !in_fence;
+			continue;
+		}
+		std::string plain;
+		if (in_fence || t.find_first_not_of("*-_ 	") == std::string::npos)	// a scene break ("*   *   *") stays as it is
+			plain = line;
+		else
+			for (const exporter::Block& block : exporter::parse(line, true))
+			{
+				if (block.type == exporter::Block::Bullet)
+					plain += "- ";
+				else if (block.type == exporter::Block::Numbered)
+					plain += t.substr(0, t.find_first_of(".)") + 1) + " ";
+				for (const exporter::Run& run : block.runs)
+					plain += run.text;
+			}
+		if (l != a.Line)
+			out += "\n";
+		out += plain;
+	}
+	ImGui::SetClipboardText(out.c_str());
 }

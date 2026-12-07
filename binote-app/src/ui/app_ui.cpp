@@ -243,7 +243,7 @@ void App::handle_shortcuts()
 		else if (pressed(ImGuiKey_G)) { _open_goto = true; _goto_value = 1; }
 		else if (pressed(ImGuiKey_F)) { _show_find = true; _find_focus = true; _find_all_chapters = shift; }
 		else if (pressed(ImGuiKey_L)) toggle(_s.show_log);
-		else if (pressed(ImGuiKey_H)) { if (Doc* d = current_doc()) { _snapshots = History::list(d->dst_path); _snapshot_selected = -1; _show_history = true; } }
+		else if (pressed(ImGuiKey_H)) { if (Doc* d = current_doc()) { _snapshots = history_list(d->dst_path); _snapshot_selected = -1; _show_history = true; } }
 		else if (pressed(ImGuiKey_R)) set_reading(!reading());
 		else if (pressed(ImGuiKey_T)) toggle(_s.dark);
 		else if (pressed(ImGuiKey_DownArrow) && !shift) move_paragraph(1);
@@ -479,7 +479,7 @@ void App::draw_menu()
 		if (ImGui::MenuItem(TR("MENU_NAMES"), nullptr, _show_names, _has_project)) _show_names = !_show_names;
 		if (ImGui::MenuItem(TR("MENU_TAG"), nullptr, false, _has_project))
 			ask_tag();
-		if (ImGui::MenuItem(TR("MENU_HISTORY"), "Ctrl+H", false, _has_project)) { _snapshots = History::list(current_doc()->dst_path); _snapshot_selected = -1; _show_history = true; }
+		if (ImGui::MenuItem(TR("MENU_HISTORY"), "Ctrl+H", false, _has_project)) { _snapshots = history_list(current_doc()->dst_path); _snapshot_selected = -1; _show_history = true; }
 		if (ImGui::MenuItem(TR("MENU_SNAPSHOT"), nullptr, false, _has_project) && History::add(current_doc()->dst_path, editor_text(_dst.editor), "manual"))
 			status(TR("MSG_SNAPSHOT_ADDED"));
 		ImGui::Separator();
@@ -770,7 +770,7 @@ void App::draw_toolbar()
 	ImGui::SameLine();
 	if (icon_button("\xE2\x86\xBB", TR("HISTORY_TITLE")) && _has_project)																		// clockwise arrow
 	{
-		_snapshots = History::list(current_doc()->dst_path);
+		_snapshots = history_list(current_doc()->dst_path);
 		_snapshot_selected = -1;
 		_show_history = true;
 	}
@@ -1916,7 +1916,7 @@ void App::draw_history()
 		const std::string label = _snapshots[(size_t)_snapshot_selected].label.substr(0, 19);
 		std::string stamp;
 		for (char c : label)
-			stamp += (c == ' ' || c == ':') ? (c == ' ' ? '_' : '-') : c;
+			stamp += c == ' ' ? '_' : (c == ':' || c == '/') ? '-' : c;
 		const std::string file = util::file_name(d->dst_path);
 		const size_t dot = file.rfind('.');
 		const std::string name = (dot == std::string::npos ? file : file.substr(0, dot)) + "_" + stamp + (dot == std::string::npos ? "" : file.substr(dot));
@@ -1929,13 +1929,15 @@ void App::draw_history()
 		}
 	}
 	same_line_if_fits(TR("BTN_DELETE"));
+	ImGui::BeginDisabled(_snapshot_selected >= 0 && _snapshots[(size_t)_snapshot_selected].tag);	// tags are deleted from the tags menu
 	if (ImGui::Button(TR("BTN_DELETE")) && _snapshot_selected >= 0)
 	{
 		History::remove(_snapshots[_snapshot_selected]);
-		_snapshots.erase(_snapshots.begin() + _snapshot_selected);
+		_snapshots = history_list(current_doc()->dst_path);
 		_snapshot_selected = -1;
 		_snapshot_diff.clear();
 	}
+	ImGui::EndDisabled();
 	ImGui::BeginChild("##diff", ImVec2(0, 0), true);
 	int revert = -1, shown_block = -1;
 	for (size_t i = 0; i < _snapshot_diff.size(); i++)
@@ -2018,7 +2020,7 @@ void App::history_revert_change(int block)
 		return;
 	History::add(d->dst_path, current, "auto");
 	replace_all_text(_dst.editor, text);
-	_snapshots = History::list(d->dst_path);
+	_snapshots = history_list(d->dst_path);
 	_snapshot_selected = -1;
 	_snapshot_diff.clear();
 	status(TR("MSG_CHANGE_REVERTED"));

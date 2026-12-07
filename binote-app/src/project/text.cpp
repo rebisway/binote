@@ -936,6 +936,8 @@ static std::vector<History::Snapshot> list_beside(const History::Snapshot& s)
 // The full text of a version (the deltas are applied from the nearest older full text)
 std::string History::read(const Snapshot& s)
 {
+	if (s.tag)
+		return tags::read({ s.path });
 	std::string t;
 	if (!is_delta(s.path))
 	{

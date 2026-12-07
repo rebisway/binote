@@ -245,3 +245,22 @@ void App::draw_tag_dialog()
 		ImGui::CloseCurrentPopup();
 	ImGui::EndPopup();
 }
+
+// The versions of the history and the tags of the chapter, newest first
+std::vector<History::Snapshot> App::history_list(const std::string& key)
+{
+	std::vector<History::Snapshot> all = History::list(key);
+	for (const tags::Tag& t : tags::list(key))
+	{
+		if (t.date.size() < 16)
+			continue;
+		History::Snapshot s;
+		s.path = t.path;
+		s.tag = true;
+		s.label = t.date.substr(0, 16) + ":00  -  TAG : " + t.name;
+		all.push_back(s);
+	}
+	auto stamp = [](const History::Snapshot& s) { return s.label.substr(0, 19); };
+	std::stable_sort(all.begin(), all.end(), [&](const History::Snapshot& a, const History::Snapshot& b) { return stamp(a) > stamp(b); });
+	return all;
+}

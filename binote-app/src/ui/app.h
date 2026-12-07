@@ -305,6 +305,7 @@ private:
 	bool _show_history = false;
 	std::vector<History::Snapshot> _snapshots;
 	int _snapshot_selected = -1;
+	static std::vector<History::Snapshot> history_list(const std::string& key);	// versions and tags, newest first
 	std::vector<diff::Line> _snapshot_diff;
 	bool _snapshot_only_changes = true;
 	void history_refresh_diff();							// the differences of the chosen version against the text on screen

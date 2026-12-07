@@ -1333,7 +1333,7 @@ bool App::command(const std::vector<std::string>& a)
 	if (c == "newversion" && a.size() > 1) { _new_version = a[1]; return true; }
 	if (c == "welcome") { _s.welcome_pending = true; return true; }
 	if (c == "checkupdates") { _update.start(); return true; }
-	if (c == "history") { if (Doc* d = current_doc()) { _snapshots = History::list(d->dst_path); _snapshot_selected = -1; _show_history = true; if (a.size() > 1 && std::atoi(a[1].c_str()) < (int)_snapshots.size()) { _snapshot_selected = std::atoi(a[1].c_str()); _snapshot_diff = diff::lines(History::read(_snapshots[(size_t)_snapshot_selected]), editor_text(_dst.editor), _snapshot_only_changes); } } return true; }
+	if (c == "history") { if (Doc* d = current_doc()) { _snapshots = history_list(d->dst_path); _snapshot_selected = -1; _show_history = true; if (a.size() > 1 && std::atoi(a[1].c_str()) < (int)_snapshots.size()) { _snapshot_selected = std::atoi(a[1].c_str()); _snapshot_diff = diff::lines(History::read(_snapshots[(size_t)_snapshot_selected]), editor_text(_dst.editor), _snapshot_only_changes); } } return true; }
 	if (c == "set" && a.size() > 2)
 	{
 		const bool on = a[2] == "on";

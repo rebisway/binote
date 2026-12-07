@@ -126,6 +126,7 @@ public:
 		std::string path;
 		std::string label;							// "22/11/2026 16:55:03 - save"
 		long long size = 0;
+		bool tag = false;							// a tag of the chapter shown among the versions (cannot be deleted from there)
 		std::string paras;							// paragraphs changed against the previous version: "12-14, 30" (empty for the first one)
 	};
 

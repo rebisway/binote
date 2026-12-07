@@ -519,7 +519,7 @@ private:
 	bool _format_row = false;								// the toolbar is too narrow: the buttons have a row of their own under it
 	void exclude_doc(int index);					// takes a chapter out of the project (the file stays in the folder)
 	void include_doc(const std::string& rel);		// puts an excluded file back
-	// A yes / no question: migration of an old project, deleting or replacing the data of the project
+	// A yes / no question: deleting or replacing the data of the project
 	bool _open_yesno = false, _yesno_accept = false;			// _yesno_accept: the bridge presses the button
 	std::string _yesno_title, _yesno_text, _yesno_ok;
 	std::function<void()> _yesno_action;

@@ -376,7 +376,7 @@ bool Project::open_folder(const std::string& folder, const std::string& destinat
 // Opens a single file: it is the work, edited in place; a copy of it in .src (next to it) is the original
 bool Project::open_file(const std::string& file, const std::string& destination_file, Project& out)
 {
-	(void)destination_file;						// the old destination of the work: see migrate_file
+	(void)destination_file;						// the work is the file itself
 	if (!util::exists(file))
 		return false;
 	out = Project();
@@ -558,7 +558,7 @@ void Project::save_config() const
 }
 
 //-----------------------------------------------------------------------------
-// Working in place: migration of the old projects, project data
+// Working in place: project data
 //-----------------------------------------------------------------------------
 
 namespace
@@ -593,146 +593,6 @@ namespace
 		return e == ".md" || e == ".markdown" || e == ".txt";
 	}
 
-	// A path which does not exist yet, next to wanted: wanted, wanted-2, wanted-3...
-	std::string free_name(const std::string& wanted)
-	{
-		std::error_code ec;
-		if (!fs::exists(fs::u8path(wanted), ec))
-			return wanted;
-		for (int i = 2; i < 1000; i++)
-			if (!fs::exists(fs::u8path(wanted + "-" + std::to_string(i)), ec))
-				return wanted + "-" + std::to_string(i);
-		return wanted;
-	}
-}
-
-// A folder whose work is in another folder (the old way of working): its binote.json names a destination, or it has a dst folder with the same chapters
-bool Project::is_legacy_folder(const std::string& folder)
-{
-	if (!meta_folder(folder).empty())
-		return false;
-	std::string text;
-	if (util::read_text(util::combine(folder, "binote.json"), text))
-	{
-		Project p;
-		read_config(text, p);
-		return p.config_source.empty();
-	}
-	std::error_code ec;
-	const fs::path dst = fs::u8path(util::combine(folder, "dst"));
-	if (!fs::is_directory(dst, ec))
-		return false;
-	for (const auto& e : fs::directory_iterator(dst, ec))
-		if (e.is_regular_file() && is_chapter_file(e.path().filename().u8string()) && util::exists(util::combine(folder, e.path().filename().u8string())))
-			return true;
-	return false;
-}
-
-// Moves a project made the old way to the new one. Nothing is deleted: the originals are copied to .src, the work (dst) is copied over the files of the folder,
-// the old dst folder and binote.json are kept in .src.
-bool Project::migrate_folder(const std::string& folder, std::string& report)
-{
-	std::error_code ec;
-	Project old;
-	if (!open_folder(folder, util::combine(folder, "dst"), old))
-	{
-		report = "Cannot open " + folder;
-		return false;
-	}
-	// open_folder with a destination reads binote.json if there is one; the destination named there wins over the default one
-	{
-		std::string text;
-		Project p;
-		if (util::read_text(util::combine(folder, "binote.json"), text))
-		{
-			read_config(text, p);
-			old.config_destination = p.config_destination.empty() ? "dst" : p.config_destination;
-		}
-		else
-			old.config_destination = "dst";
-		old.refresh();
-	}
-	const std::string meta = util::combine(folder, ".src");
-	fs::create_directories(fs::u8path(meta), ec);
-	hide_if_dotted(util::combine(meta, "x"));
-	History::set_root(util::combine(meta, "history"), folder);
-	int copied = 0, updated = 0, history = 0;
-	for (const Doc& d : old.docs)
-	{
-		const std::string work = util::combine(folder, d.rel), ref = util::combine(meta, d.rel);
-		if (!util::exists(ref))
-		{
-			fs::copy_file(fs::u8path(work), fs::u8path(ref), ec);
-			copied++;
-		}
-		if (util::exists(d.dst_path) && fs::u8path(d.dst_path) != fs::u8path(work) && without_cr(read_binary(d.dst_path)) != without_cr(read_binary(work)))
-		{
-			fs::copy_file(fs::u8path(d.dst_path), fs::u8path(work), fs::copy_options::overwrite_existing, ec);
-			updated++;
-		}
-		if (History::import_legacy(d.dst_path, work))
-			history++;
-	}
-	// The project file, then the notes, pins and alignment which were next to the originals
-	Project p = old;
-	p.config_source = ".src";
-	p.config_destination = ".";
-	p.meta_dir = meta;
-	p.refresh();
-	p.save_config();
-	for (const char* name : { "binote.align", "binote.notes" })
-		if (util::exists(util::combine(folder, name)))
-			fs::rename(fs::u8path(util::combine(folder, name)), fs::u8path(util::combine(meta, name)), ec);
-	if (util::exists(util::combine(folder, "binote.json")))
-		fs::rename(fs::u8path(util::combine(folder, "binote.json")), fs::u8path(free_name(util::combine(meta, "binote.json.before-migration"))), ec);
-	// The old destination folder, when it is inside the project, is kept in .src
-	const fs::path dest = fs::u8path(old.dest_root);
-	bool kept = false;
-	if (!old.dest_root.empty() && fs::is_directory(dest, ec) && dest.parent_path() == fs::u8path(folder).lexically_normal().parent_path() / fs::u8path(folder).filename())
-	{
-		fs::rename(dest, fs::u8path(free_name(util::combine(meta, "dst-before-migration"))), ec);
-		kept = !ec;
-	}
-	report = std::to_string((int)old.docs.size()) + " chapter(s), " + std::to_string(updated) + " file(s) replaced by the work, " + std::to_string(history) + " history folder(s)" + (kept ? ", the old dst folder is in .src" : "");
-	return true;
-}
-
-// A single file whose work is in another file (dst/<name> or a destination chosen before)
-bool Project::is_legacy_file(const std::string& file, const std::string& destination_file)
-{
-	const std::string dir = util::parent_path(file), name = util::file_name(file);
-	if (util::exists(util::combine(util::combine(dir, ".src"), name)))
-		return false;
-	const std::string dest = destination_file.empty() ? util::combine(util::combine(dir, "dst"), name) : destination_file;
-	std::error_code ec;
-	return util::exists(dest) && fs::u8path(dest).lexically_normal() != fs::u8path(file).lexically_normal();
-}
-
-bool Project::migrate_file(const std::string& file, const std::string& destination_file, std::string& report)
-{
-	std::error_code ec;
-	const std::string dir = util::parent_path(file), name = util::file_name(file), meta = util::combine(dir, ".src");
-	const std::string dest = destination_file.empty() ? util::combine(util::combine(dir, "dst"), name) : destination_file;
-	fs::create_directories(fs::u8path(meta), ec);
-	hide_if_dotted(util::combine(meta, "x"));
-	const std::string ref = util::combine(meta, name);
-	if (!util::exists(ref))
-		fs::copy_file(fs::u8path(file), fs::u8path(ref), ec);
-	History::set_root(util::combine(meta, "history"), dir);
-	bool replaced = false;
-	if (util::exists(dest) && without_cr(read_binary(dest)) != without_cr(read_binary(file)))
-	{
-		fs::copy_file(fs::u8path(dest), fs::u8path(file), fs::copy_options::overwrite_existing, ec);
-		replaced = true;
-	}
-	History::import_legacy(dest, file);
-	if (util::exists(dest))
-		fs::rename(fs::u8path(dest), fs::u8path(free_name(util::combine(meta, name + ".before-migration"))), ec);
-	// The dst folder of this file, when nothing else is in it, is not needed any more
-	if (fs::u8path(dest).parent_path().filename() == "dst")
-		fs::remove(fs::u8path(dest).parent_path(), ec);
-	report = replaced ? "the file was replaced by its work" : "the work was the same as the file";
-	return true;
 }
 
 // Compares the work with the original (the reference copy) for each chapter

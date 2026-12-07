@@ -54,7 +54,7 @@ Any other command goes to the application. Arguments are split on spaces; a path
 | `md bold\|italic\|strike\|code\|h0..h3\|bullet\|numbered\|task\|quote\|link\|codeblock\|rule` | the action of a Markdown button on the selection of the work |
 | `newfile FILE` | create an empty file (a chapter in the folder of the open project) and open it |
 | `caret LINE COL`, `sel LINE1 COL1 LINE2 COL2` | place the caret or the selection in the work |
-| `confirm` | answer yes to the question on screen (migration, deleting or importing the project data) |
+| `confirm` | answer yes to the question on screen (deleting or importing the project data) |
 | `exportdata FILE`, `importdata FILE`, `deletedata` | export, import (then `confirm`) or delete (then `confirm`) the project data |
 | `excluded` | open the window of the excluded files |
 | `reorder FROM TO`, `refresh` | move a chapter in the tree, read the folder again |

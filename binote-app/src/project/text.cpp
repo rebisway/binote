@@ -718,22 +718,6 @@ std::string History::folder_of(const std::string& key)
 	return history_dir(key);
 }
 
-bool History::import_legacy(const std::string& oldkey, const std::string& newkey)
-{
-	std::error_code ec;
-	const fs::path from = fs::u8path(legacy_history_dir(oldkey)), to = fs::u8path(history_dir(newkey));
-	if (!fs::is_directory(from, ec) || from == to)
-		return false;
-	if (fs::is_directory(to, ec) && !fs::is_empty(to, ec))
-		return false;
-	fs::create_directories(to, ec);
-	fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::skip_existing, ec);
-	if (ec)
-		return false;
-	util::write_text(util::combine(to.u8string(), "path.txt"), newkey);
-	return true;
-}
-
 // Snapshots are stored incrementally: <date>_<kind>.txt is a full text, <date>_<kind>.dlt is a line delta against the previous snapshot
 // ("#<size>" then, for each changed block, "@<a0> <a1> <count>" followed by <count> new lines). A full text is kept every KeyEvery versions.
 static const int KeyEvery = 20;

@@ -1047,11 +1047,11 @@ void App::draw_tree(float width, float height)
 	for (int i = 0; i < (int)_project.docs.size(); i++)
 	{
 		const Doc& d = _project.docs[i];
-		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+		ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth;		// unfolded by the arrow or a double click only
 		if (d.headings.empty())
 			flags |= ImGuiTreeNodeFlags_Leaf;
 		if (i == _cur)
-			flags |= ImGuiTreeNodeFlags_Selected | ImGuiTreeNodeFlags_DefaultOpen;
+			flags |= ImGuiTreeNodeFlags_Selected;
 		const std::string label = std::string(d.dirty ? "\xE2\x97\x8F " : "") + d.rel;
 		const bool open = ImGui::TreeNodeEx((void*)(intptr_t)(i + 1), flags, "%s", label.c_str());
 		// The last tag of the chapter, dimmed, left of the dot

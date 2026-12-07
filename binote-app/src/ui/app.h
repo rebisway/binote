@@ -367,9 +367,12 @@ private:
 	bool _show_style = false;
 	bool _style_source = false;				// analyse the source instead of the destination
 	bool _style_done = false;
+	bool _style_project = false;			// analyse every chapter instead of the current file
+	std::vector<std::string> _style_lines;	// analyzed text
+	std::vector<std::pair<int, int>> _style_origin;	// project scope: chapter and line of each analyzed line (empty: current file)
 	style::Report _style_report;
 	bool _style_highlight = true;
-	struct StyleMark { int line, start, end, obs; };	// a passage coloured in the editor, with the observation it belongs to
+	struct StyleMark { int doc, line, start, end, obs; };	// a passage coloured in the editor, with the observation it belongs to
 	std::vector<StyleMark> _style_marks;
 	std::string style_advice(const style::Observation& o);
 	const style::Contribution* style_points(int kind);

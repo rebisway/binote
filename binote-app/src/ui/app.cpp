@@ -1118,6 +1118,8 @@ void App::rebuild_spans()
 		if (_show_style && _style_done && _style_highlight && &pane == &style_pane())
 			for (const StyleMark& mk : _style_marks)
 			{
+				if (mk.doc >= 0 && mk.doc != _cur)
+					continue;
 				static const unsigned char rgb[][3] = { { 70, 130, 230 }, { 230, 70, 70 }, { 235, 150, 50 }, { 165, 90, 220 }, { 40, 180, 170 }, { 225, 200, 50 }, { 150, 150, 150 }, { 230, 100, 170 }, { 240, 90, 60 }, { 120, 200, 90 }, { 90, 90, 230 } };
 				const style::Observation& o = _style_report.observations[mk.obs];
 				const style::Contribution* c = style_points(o.kind);
@@ -1662,12 +1664,41 @@ void App::set_project_language(const std::string& code)
 void App::run_style()
 {
 	Pane& pane = _style_source ? _src : _dst;
-	_style_report = style::analyze(editor_lines(pane.editor), _s.markdown, _has_project ? _project.language : "fr");
+	_style_lines.clear();
+	_style_origin.clear();
+	if (_style_project && _has_project && _project.is_folder)
+		for (int i = 0; i < (int)_project.docs.size(); i++)
+		{
+			const Doc& d = _project.docs[i];
+			std::vector<std::string> lines;
+			if (i == _cur && (!_style_source || _tag_view < 0))
+				lines = editor_lines(pane.editor);
+			else
+			{
+				std::string text;
+				if (_style_source || !(util::exists(d.dst_path) && util::read_text(d.dst_path, text)))
+					util::read_text(d.src_path, text);
+				lines = util::split_lines(text);
+			}
+			for (int n = 0; n < (int)lines.size(); n++)
+			{
+				_style_lines.push_back(lines[n]);
+				_style_origin.push_back({ i, n + 1 });
+			}
+			_style_lines.push_back(std::string());			// a chapter never continues the paragraph of the previous one
+			_style_origin.push_back({ i, (int)lines.size() });
+		}
+	else
+		_style_lines = editor_lines(pane.editor);
+	_style_report = style::analyze(_style_lines, _s.markdown, _has_project ? _project.language : "fr");
 	_style_done = true;
 	_style_marks.clear();
 	for (size_t i = 0; i < _style_report.observations.size(); i++)
 		for (const style::Passage& p : _style_report.observations[i].passages)
-			_style_marks.push_back({ p.line, p.start, p.end, (int)i });
+		{
+			const bool whole = !_style_origin.empty();
+			_style_marks.push_back({ whole ? _style_origin[p.line - 1].first : -1, whole ? _style_origin[p.line - 1].second : p.line, p.start, p.end, (int)i });
+		}
 	rebuild_spans();
 }
 

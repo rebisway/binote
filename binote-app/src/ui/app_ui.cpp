@@ -183,7 +183,7 @@ void App::frame()
 		}
 		if (_show_find)
 			update_matches();
-		if (_show_style && _style_done)
+		if (_show_style && _style_done && !_style_project)	// the whole project is only analyzed on demand
 			run_style();
 		rebuild_spans();
 	}
@@ -1335,7 +1335,7 @@ void App::draw_pane(Pane& pane, const char* id, float width, float height)
 			ImGuiProsePos mp;
 			if (ImGuiProse::GetPositionFromScreen(pane.editor, ImGui::GetIO().MousePos, &mp))
 				for (const StyleMark& mk : _style_marks)
-					if (mk.line == mp.Line && mp.Column >= mk.start && mp.Column <= mk.end)
+					if ((mk.doc < 0 || mk.doc == _cur) && mk.line == mp.Line && mp.Column >= mk.start && mp.Column <= mk.end)
 					{
 						const style::Observation& o = _style_report.observations[mk.obs];
 						static const char* const keys[] = { "OBS_CONNECTOR", "OBS_STOCK_PHRASE", "OBS_CLOSE_REPETITION", "OBS_REPEATED_PHRASE", "OBS_SAME_OPENING", "OBS_LONG_SENTENCE", "OBS_ENUMERATION", "OBS_REDUNDANT_PARAGRAPHS", "OBS_CONSTRUCTION", "OBS_PARALLEL_STRUCTURE", "OBS_STYLE_BREAK" };
@@ -2561,7 +2561,17 @@ void App::draw_style()
 	ImGui::SameLine();
 	again |= ImGui::RadioButton(TR("PANE_SOURCE_SHORT"), &source, 1);
 	_style_source = source == 1;
-	ImGui::SameLine();
+	if (_has_project && _project.is_folder)
+	{
+		int scope = _style_project ? 1 : 0;
+		again |= ImGui::RadioButton(TR("STYLE_SCOPE_FILE"), &scope, 0);
+		ImGui::SameLine();
+		again |= ImGui::RadioButton(TR("STYLE_SCOPE_PROJECT"), &scope, 1);
+		_style_project = scope == 1;
+		ImGui::SameLine();
+	}
+	else
+		ImGui::SameLine();
 	if (ImGui::Button(TR("STYLE_ANALYZE")) || again)
 	{
 		run_style();
@@ -2779,6 +2789,12 @@ void App::draw_style()
 	if (_style_report.observations.empty())
 		ImGui::TextDisabled("%s", TR("STYLE_NONE"));
 	Pane& pane = _style_source ? _src : _dst;
+	auto where = [&](int line)
+	{
+		if (_style_origin.empty() || _style_origin[line - 1].first >= (int)_project.docs.size())
+			return "l." + std::to_string(line);
+		return _project.docs[_style_origin[line - 1].first].rel + "  l." + std::to_string(_style_origin[line - 1].second);
+	};
 	if (copy)
 		report += std::string("\n") + TR("STYLE_OBSERVATIONS") + "\n" + (_style_report.observations.empty() ? std::string(TR("STYLE_NONE")) + "\n" : std::string());
 	int id = 0;
@@ -2799,14 +2815,14 @@ void App::draw_style()
 			report += "\n" + title + "  " + tag + "\n" + style_advice(o) + "\n";
 			for (const style::Passage& p : o.passages)
 			{
-				int len = 0;
-				const char* s = ImGuiProse::GetLine(pane.editor, p.line, &len);
-				if (!s)
+				if (p.line < 1 || p.line > (int)_style_lines.size())
 					continue;
+				const char* s = _style_lines[p.line - 1].c_str();
+				const int len = (int)_style_lines[p.line - 1].size();
 				int from = std::max(0, std::min(p.start - 25, len)), to = std::min(len, p.end + 25);
 				while (from > 0 && from < len && ((unsigned char)s[from] & 0xC0) == 0x80) from--;
 				while (to < len && ((unsigned char)s[to] & 0xC0) == 0x80) to++;
-				report += "  l." + std::to_string(p.line) + "  " + (from > 0 ? "..." : "") + std::string(s + from, to - from) + (to < len ? "..." : "") + "\n";
+				report += "  " + where(p.line) + "  " + (from > 0 ? "..." : "") + std::string(s + from, to - from) + (to < len ? "..." : "") + "\n";
 			}
 		}
 		if (ImGui::TreeNode((title + "  " + tag + obs_id).c_str()))
@@ -2818,20 +2834,35 @@ void App::draw_style()
 		
 			{
 				const style::Passage& p = o.passages[i];
-				int len = 0;
-				const char* s = ImGuiProse::GetLine(pane.editor, p.line, &len);
+				if (p.line < 1 || p.line > (int)_style_lines.size())
+					continue;
+				const char* s = _style_lines[p.line - 1].c_str();
+				const int len = (int)_style_lines[p.line - 1].size();
 				// A few words around the passage
 				int from = std::max(0, p.start - 25), to = std::min(len, p.end + 25);
 				while (from > 0 && from < len && ((unsigned char)s[from] & 0xC0) == 0x80) from--;
 				while (to < len && ((unsigned char)s[to] & 0xC0) == 0x80) to++;
 				const std::string text = std::string(from > 0 ? "..." : "") + std::string(s + from, to - from) + (to < len ? "..." : "");
-				const std::string item = "l." + std::to_string(p.line) + "  " + text + "##p" + std::to_string(id) + "_" + std::to_string(i);
+				const std::string item = where(p.line) + "  " + text + "##p" + std::to_string(id) + "_" + std::to_string(i);
 				if (ImGui::Selectable(item.c_str()))
 				{
-					_active = &pane;
-					ImGuiProse::SetSelection(pane.editor, ImGuiProsePos(p.line, p.start), ImGuiProsePos(p.line, std::min(p.end, len)));
-					ImGuiProse::SetCaret(pane.editor, ImGuiProsePos(p.line, std::min(p.end, len)));
-					ImGuiProse::ScrollToLine(pane.editor, p.line);
+					int line = p.line;
+					bool shown = true;
+					if (!_style_origin.empty())
+					{
+						const int doc = _style_origin[p.line - 1].first;
+						line = _style_origin[p.line - 1].second;
+						if (doc != _cur)
+							shown = doc < (int)_project.docs.size() && open_doc(doc, line);
+					}
+					if (shown)
+					{
+						_active = &pane;
+						ImGuiProse::SetSelection(pane.editor, ImGuiProsePos(line, p.start), ImGuiProsePos(line, std::min(p.end, len)));
+						ImGuiProse::SetCaret(pane.editor, ImGuiProsePos(line, std::min(p.end, len)));
+						ImGuiProse::ScrollToLine(pane.editor, line);
+						rebuild_spans();
+					}
 				}
 			}
 			ImGui::TreePop();

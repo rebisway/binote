@@ -174,7 +174,7 @@ void App::frame()
 		_diff = _s.show_diff ? _align : diff::Result();
 		// Paragraphs were added or removed: the destination goes back to the paragraph which faces the one at the top of the source
 			_sync_settle = 3;
-		if (_s.sync_scroll && !_src.preview && !_dst.preview)
+		if (_s.sync_scroll && !reading() && !_s.dest_only && !_src.preview && !_dst.preview)
 		{
 			ImGuiProseScrollAnchor anchor = ImGuiProse::GetScrollAnchor(_src.editor);
 			if (anchor.Paragraph > 0)
@@ -869,10 +869,14 @@ void App::draw_body()
 		ImGui::SameLine();
 	}
 	const float remaining = ImGui::GetContentRegionAvail().x;
-	if (reading())
-		draw_pane(_src, "##src", remaining, body_h);
-	else if (_s.dest_only)
-		draw_pane(_dst, "##dst", remaining, body_h);
+	if (reading() || _s.dest_only)
+	{
+		update_spacers();								// a single text: no space left by the alignment of the two panes
+		if (reading())
+			draw_pane(_src, "##src", remaining, body_h);
+		else
+			draw_pane(_dst, "##dst", remaining, body_h);
+	}
 	else
 	{
 		const float usable = remaining - 6.0f;

@@ -326,6 +326,8 @@ Edit, **Check** the syntax, **Test** on the current text, **New** and **Duplicat
 
 Formats: **PDF**, **Word** (.docx), **EPUB 3**, **HTML**, **Markdown** (one file). Options: *Title*, *Author*, *Title page*, *Each chapter starts on a new page*, and the *File* to write; *Open the folder* shows the result. Headings, emphasis, lists, quotes and code are kept. No external program is needed.
 
+**Footnotes** (`[^1]` or `[^label]` in the text, `[^1]: text` on its own line) are shown by the preview (the text of a note appears when the mouse is over its number, a click scrolls to it) and kept by the exports: real footnotes in Word, notes at the end of each chapter in PDF, HTML, EPUB and plain text. A second paragraph of a note must be indented by four spaces (exports only).
+
 ## Display and preferences
 
 ![Preferences](images/preferences.png)

@@ -33,13 +33,14 @@ namespace exporter
 	{
 		std::string text;
 		bool bold = false, italic = false, code = false;
+		int note = 0;								// a call of footnote: its number in the chapter (text holds the number)
 	};
 
 	struct Block
 	{
-		enum Type { Heading, Paragraph, Bullet, Numbered, Rule, Quote } type = Paragraph;
+		enum Type { Heading, Paragraph, Bullet, Numbered, Rule, Quote, Note } type = Paragraph;
 		int level = 1;								// heading
-		int number = 0;								// numbered item
+		int number = 0;								// numbered item, footnote
 		std::vector<Run> runs;
 	};
 
@@ -58,7 +59,7 @@ namespace exporter
 		bool title_page = true;
 	};
 
-	// The blocks of a text
+	// The blocks of a text; the footnotes ([^label]) come last, in the order of their calls
 	std::vector<Block> parse(const std::string& text, bool markdown);
 
 	// Write the project. False and the reason in error.

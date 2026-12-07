@@ -116,6 +116,8 @@ struct ImGuiMdDocument
     ImGuiMdCacheKey         CacheKey;
     bool                    CacheValid;
     float                   TotalHeight;
+    ImVector<int>           NoteLeaves;         // First leaf of each footnote, by number
+    ImVector<int>           NoteTexts;          // Its text in Pool, for the tooltip of the calls
 
     ImGuiMdDocument()       { CacheValid = false; TotalHeight = 0.0f; memset(&CacheKey, 0, sizeof(CacheKey)); }
     int                     PoolAdd(const char* text, int length);
@@ -174,12 +176,13 @@ struct ImGuiMdParser
     int                     ImageLink;
     ImVector<char>          Alt;
     int                     LastLine;
+    int                     NoteRunStart;       // First run of the footnote being read
 
     ImGuiMdParser()
     {
         Doc = NULL; QuoteDepth = 0; Cur = -1; CurImplicit = false; CurCell = -1; CellRow = CellCol = 0;
         MarkerKind = ImGuiMdMarkerKind_None; MarkerOffset = MarkerLength = 0;
-        Bold = Italic = Strike = 0; LinkIdx = -1; InImage = InHtml = false; ImageLink = -1; LastLine = 0;
+        Bold = Italic = Strike = 0; LinkIdx = -1; InImage = InHtml = false; ImageLink = -1; LastLine = 0; NoteRunStart = 0;
     }
 
     void BeginLeaf(int type, int level);
@@ -430,6 +433,25 @@ static int ImGuiMd_EnterBlock(MD_BLOCKTYPE type, void* detail, void* userdata)
         }
         break;
     }
+    case MD_BLOCK_FOOTNOTE_DEF_SECTION:       // The notes of the document, after a rule
+        p->FlushImplicit();
+        p->BeginLeaf(ImGuiMdLeafType_HRule, 0);
+        p->EndLeaf();
+        break;
+    case MD_BLOCK_FOOTNOTE_DEF:               // One note: an item of a numbered list
+    {
+        p->FlushImplicit();
+        ImGuiMdListInfo info = { true, true, 0 };
+        p->Lists.push_back(info);
+        char buf[16];
+        const int n = snprintf(buf, sizeof(buf), "%u.", ((MD_BLOCK_FOOTNOTE_DEF_DETAIL*)detail)->id);
+        p->MarkerKind = ImGuiMdMarkerKind_Text;
+        p->MarkerOffset = doc->PoolAdd(buf, n);
+        p->MarkerLength = n;
+        p->NoteRunStart = doc->Runs.Size;
+        doc->NoteLeaves.push_back(doc->Leaves.Size);
+        break;
+    }
     case MD_BLOCK_HR:
         p->BeginLeaf(ImGuiMdLeafType_HRule, 0);
         p->EndLeaf();
@@ -509,6 +531,23 @@ static int ImGuiMd_LeaveBlock(MD_BLOCKTYPE type, void* detail, void* userdata)
     case MD_BLOCK_TABLE:
         p->EndLeaf();
         break;
+    case MD_BLOCK_FOOTNOTE_DEF:
+    {
+        p->FlushImplicit();
+        ImVector<char> text;                        // Not in Pool yet: adding to Pool moves what is read
+        for (int n = p->NoteRunStart; n < doc->Runs.Size; n++)
+        {
+            const ImGuiMdRun& run = doc->Runs[n];
+            for (int k = 0; k < run.TextLength; k++)
+                text.push_back(doc->Pool[run.TextOffset + k]);
+            if (run.Flags & (ImGuiMdRunFlags_SoftBreak | ImGuiMdRunFlags_HardBreak))
+                text.push_back(' ');
+        }
+        doc->NoteTexts.push_back(doc->PoolAdd(text.Data, text.Size));
+        p->Lists.pop_back();
+        p->MarkerKind = ImGuiMdMarkerKind_None;
+        break;
+    }
     case MD_BLOCK_HTML:
         p->FlushImplicit();
         p->InHtml = false;
@@ -533,6 +572,35 @@ static int ImGuiMd_EnterSpan(MD_SPANTYPE type, void* detail, void* userdata)
     case MD_SPAN_EM:        p->Italic++; break;
     case MD_SPAN_STRONG:    p->Bold++; break;
     case MD_SPAN_DEL:       p->Strike++; break;
+    case MD_SPAN_FOOTNOTE_REF:                // The number of the note, in superscript digits
+    {
+        if (p->InImage || p->InHtml)
+            break;
+        static const char* const digits[10] = { "\xE2\x81\xB0", "\xC2\xB9", "\xC2\xB2", "\xC2\xB3", "\xE2\x81\xB4", "\xE2\x81\xB5", "\xE2\x81\xB6", "\xE2\x81\xB7", "\xE2\x81\xB8", "\xE2\x81\xB9" };
+        char number[16], out[48];
+        snprintf(number, sizeof(number), "%u", ((MD_SPAN_FOOTNOTE_REF_DETAIL*)detail)->id);
+        out[0] = 0;
+        for (const char* c = number; *c; c++)
+            strcat(out, digits[*c - '0']);
+        if (p->Cur < 0)
+        {
+            p->BeginLeaf(ImGuiMdLeafType_Paragraph, 0);
+            p->CurImplicit = true;
+        }
+        // A link to the note: "#fn:3". Its tooltip is set once the notes are read
+        char url[24];
+        const int url_length = snprintf(url, sizeof(url), "#fn:%s", number);
+        ImGuiMdLink link;
+        link.Width = 0.0f;
+        link.UrlOffset = p->Doc->PoolAdd(url, url_length);
+        link.TitleOffset = -1;
+        p->Doc->Links.push_back(link);
+        const int saved = p->LinkIdx;
+        p->LinkIdx = p->Doc->Links.Size - 1;
+        p->AddRun(out, (int)strlen(out), ImGuiMd_StyleFlags(p));
+        p->LinkIdx = saved;
+        break;
+    }
     case MD_SPAN_A:
     {
         MD_SPAN_A_DETAIL* d = (MD_SPAN_A_DETAIL*)detail;
@@ -1218,6 +1286,8 @@ void ImGuiMd::SetText(ImGuiMdDocument* doc, const char* text, const char* text_e
     doc->Cells.resize(0);
     doc->Leaves.resize(0);
     doc->LineStarts.resize(0);
+    doc->NoteLeaves.resize(0);
+    doc->NoteTexts.resize(0);
     doc->CacheValid = false;
     doc->TotalHeight = 0.0f;
     if (length <= 0)
@@ -1243,6 +1313,13 @@ void ImGuiMd::SetText(ImGuiMdDocument* doc, const char* text, const char* text_e
     md.text = ImGuiMd_Text;
     md_parse(doc->Source.Data, (MD_SIZE)length, &md, &parser);
     parser.FlushImplicit();
+    for (ImGuiMdLink& link : doc->Links)
+        if (strncmp(doc->Pool.Data + link.UrlOffset, "#fn:", 4) == 0)
+        {
+            const int n = atoi(doc->Pool.Data + link.UrlOffset + 4) - 1;
+            if (n >= 0 && n < doc->NoteTexts.Size)
+                link.TitleOffset = doc->NoteTexts[n];
+        }
 }
 
 static const ImWchar IMGUI_MD_SYMBOL_RANGES[] = { 0x2190, 0x21FF, 0x2500, 0x257F, 0x2580, 0x259F, 0x25A0, 0x25FF, 0x2600, 0x26FF, 0x2700, 0x27BF, 0 };
@@ -1352,8 +1429,12 @@ void ImGuiMd::Render(ImGuiMdDocument* doc, const ImGuiMdConfig& config, ImGuiMdS
             if (clicked && !link_clicked)
             {
                 link_clicked = true;
-                if (config.LinkCallback)
-                    config.LinkCallback(doc->Pool.Data + doc->Links[fr.HoverLink].UrlOffset, config.UserData);
+                const char* url = doc->Pool.Data + doc->Links[fr.HoverLink].UrlOffset;
+                const int note = strncmp(url, "#fn:", 4) == 0 ? atoi(url + 4) - 1 : -1;
+                if (note >= 0 && note < doc->NoteLeaves.Size && doc->NoteLeaves[note] < doc->Leaves.Size)
+                    ImGui::SetScrollFromPosY(fr.Origin.y + doc->Leaves[doc->NoteLeaves[note]].Y - window->Pos.y, 0.3f);
+                else if (config.LinkCallback)
+                    config.LinkCallback(url, config.UserData);
             }
         }
         else if (clicked && state && !link_clicked && fr.Mouse.x >= fr.Origin.x && fr.Mouse.x < fr.Origin.x + fr.Width && fr.Mouse.y >= top - fr.Base * 0.3f && fr.Mouse.y < bottom + fr.Base * 0.3f)
@@ -1364,7 +1445,13 @@ void ImGuiMd::Render(ImGuiMdDocument* doc, const ImGuiMdConfig& config, ImGuiMdS
     if (link_clicked && state)
         state->ClickedLine = 0;
     if (config.ShowTooltips && fr.HoverTip && fr.HoverTip[0] && fr.MouseValid)
-        ImGui::SetTooltip("%s", fr.HoverTip);
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);
+        ImGui::TextUnformatted(fr.HoverTip);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
 
     ImGui::Dummy(ImVec2(fr.Width, doc->TotalHeight));
 }

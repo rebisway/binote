@@ -1255,7 +1255,7 @@ bool ImGuiProse::Render(ImGuiProseEditor* ed, const char* str_id, const ImGuiPro
         {
             int line, col;
             ImGuiProse_PosFromMouse(ed, ImGuiProse_Mouse(ed, origin, text_left, pad), font, fs, rh, &line, &col);
-            if (io.MouseClickedCount[0] < 2)
+            if (io.MouseClickedLastCount[0] < 2)     // A held double or triple click keeps its selection
             {
                 ed->CaretLine = line;
                 ed->CaretCol = col;

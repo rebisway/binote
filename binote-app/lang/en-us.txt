@@ -653,3 +653,4 @@ MENU_CUT=Cut
 MENU_COPY=Copy
 MENU_PASTE=Paste
 MENU_COPY_PLAIN=Copy without Markdown
+MSG_STYLE_COPIED=Analysis report copied to the clipboard

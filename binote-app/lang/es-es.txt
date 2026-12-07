@@ -644,3 +644,4 @@ MENU_CUT=Cortar
 MENU_COPY=Copiar
 MENU_PASTE=Pegar
 MENU_COPY_PLAIN=Copiar sin Markdown
+MSG_STYLE_COPIED=Informe de análisis copiado al portapapeles

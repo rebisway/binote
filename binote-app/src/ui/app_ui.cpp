@@ -2570,6 +2570,12 @@ void App::draw_style()
 	ImGui::SameLine();
 	if (ImGui::Checkbox(TR("STYLE_HIGHLIGHT"), &_style_highlight))
 		rebuild_spans();
+	// The whole report as text: filled while the window is drawn, in the frame of the click
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!_style_done);
+	const bool copy = ImGui::Button(TR("BTN_COPY"));
+	ImGui::EndDisabled();
+	std::string report;
 	ImGui::Separator();
 	if (!_style_done)
 	{
@@ -2615,6 +2621,31 @@ void App::draw_style()
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
+	}
+	if (copy)
+	{
+		const style::Score& sc = _style_report.score;
+		char line[256];
+		snprintf(line, sizeof(line), "%s %.0f / 100 %s\n", TR("SCORE_TITLE"), sc.value, TR(sc.value < 25.0 ? "SCORE_LEVEL_FEW" : sc.value < 50.0 ? "SCORE_LEVEL_SOME" : sc.value < 75.0 ? "SCORE_LEVEL_MANY" : "SCORE_LEVEL_VERY_MANY"));
+		report = std::string(TR("STYLE_TITLE")) + "\n" + TR("STYLE_DISCLAIMER") + "\n\n" + line;
+		if (sc.reliability < 2)
+			report += std::string(TR(sc.reliability == 0 ? "SCORE_RELIABILITY_0" : "SCORE_RELIABILITY_1")) + "\n";
+		report += std::string("\n") + TR("SCORE_DETAIL") + "\n";
+		for (const style::Contribution& c : sc.contributions)
+		{
+			snprintf(line, sizeof(line), ": %.2f  (%.1f / %.0f)\n", c.value, c.points, c.max_points);
+			report += std::string("- ") + TR(c.key.c_str()) + line;
+		}
+		bool any = false;
+		for (const style::Contribution& c : sc.contributions)
+			if (c.max_points > 0.0 && c.points >= 0.3 * c.max_points)
+			{
+				if (!any)
+					report += std::string("\n") + TR("STYLE_ADVICE") + "\n";
+				any = true;
+				report += std::string("- ") + TR((std::string("ADVICE_") + c.key).c_str()) + "\n";
+			}
+		report += std::string("\n") + TR("STYLE_MEASURES") + "\n";
 	}
 	// Colors of the passages in the editor
 	{
@@ -2669,6 +2700,8 @@ void App::draw_style()
 		ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 140.0f);
 		auto row = [&](const char* label, const std::string& value, const char* tag)
 		{
+			if (copy)
+				report += std::string("- ") + label + ": " + value + (tag[0] ? std::string("  (") + tag + ")" : std::string()) + "\n";
 			ImGui::TableNextRow();
 			ImGui::TableNextColumn(); ImGui::TextUnformatted(label);
 			ImGui::TableNextColumn(); ImGui::TextUnformatted(value.c_str());
@@ -2746,6 +2779,8 @@ void App::draw_style()
 	if (_style_report.observations.empty())
 		ImGui::TextDisabled("%s", TR("STYLE_NONE"));
 	Pane& pane = _style_source ? _src : _dst;
+	if (copy)
+		report += std::string("\n") + TR("STYLE_OBSERVATIONS") + "\n" + (_style_report.observations.empty() ? std::string(TR("STYLE_NONE")) + "\n" : std::string());
 	int id = 0;
 	for (const style::Observation& o : _style_report.observations)
 	{
@@ -2759,6 +2794,21 @@ void App::draw_style()
 		ImGui::SameLine(0.0f, 4.0f);
 		const style::Contribution* contribution = style_points(o.kind);
 		const std::string tag = contribution ? i18n::fmt(TR("OBS_POINTS"), contribution->points, contribution->max_points) : std::string();
+		if (copy)
+		{
+			report += "\n" + title + "  " + tag + "\n" + style_advice(o) + "\n";
+			for (const style::Passage& p : o.passages)
+			{
+				int len = 0;
+				const char* s = ImGuiProse::GetLine(pane.editor, p.line, &len);
+				if (!s)
+					continue;
+				int from = std::max(0, std::min(p.start - 25, len)), to = std::min(len, p.end + 25);
+				while (from > 0 && from < len && ((unsigned char)s[from] & 0xC0) == 0x80) from--;
+				while (to < len && ((unsigned char)s[to] & 0xC0) == 0x80) to++;
+				report += "  l." + std::to_string(p.line) + "  " + (from > 0 ? "..." : "") + std::string(s + from, to - from) + (to < len ? "..." : "") + "\n";
+			}
+		}
 		if (ImGui::TreeNode((title + "  " + tag + obs_id).c_str()))
 		{
 			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -2788,5 +2838,10 @@ void App::draw_style()
 		}
 	}
 	ImGui::EndChild();
+	if (copy)
+	{
+		ImGui::SetClipboardText(report.c_str());
+		status(TR("MSG_STYLE_COPIED"));
+	}
 	ImGui::End();
 }

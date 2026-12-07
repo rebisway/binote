@@ -388,53 +388,55 @@ namespace diff
 		emit(tb, keep_b, pb, WordAdded, r.dst_words);
 	}
 
-	// Share of the words of the shorter paragraph found in the other one (0..1)
-	static double similarity(const std::string& a, const std::string& b)
+	static std::unordered_set<std::string> word_set(const std::string& s)
 	{
-		std::unordered_set<std::string> sa, sb;
-		for (const Token& t : tokens(a)) sa.insert(a.substr((size_t)t.start, (size_t)t.length));
-		for (const Token& t : tokens(b)) sb.insert(b.substr((size_t)t.start, (size_t)t.length));
-		if (sa.empty() || sb.empty())
-			return 0.0;
-		size_t common = 0;
-		for (const std::string& w : sa)
-			common += sb.count(w);
-		return (double)common / (double)std::min(sa.size(), sb.size());
+		std::unordered_set<std::string> set;
+		for (const Token& t : tokens(s))
+			set.insert(s.substr((size_t)t.start, (size_t)t.length));
+		return set;
 	}
 
-	// A block with a different number of paragraphs on each side (split, merged): the paragraphs which look alike, in order, get their words compared
-	static void words_in_block(const std::vector<std::string>& src, const std::vector<std::string>& dst, const Block& b, Result& r)
+	// Share of the words of the shorter paragraph found in the other one (0..1)
+	static double similarity(const std::unordered_set<std::string>& a, const std::unordered_set<std::string>& b)
 	{
+		if (a.empty() || b.empty())
+			return 0.0;
+		const bool a_small = a.size() < b.size();
+		size_t common = 0;
+		for (const std::string& w : a_small ? a : b)
+			common += (a_small ? b : a).count(w);
+		return (double)common / (double)std::min(a.size(), b.size());
+	}
+
+	// The paragraphs of a block which look alike, in order (the text may be rewritten, split or merged)
+	static std::vector<std::pair<int, int>> match_block(const std::vector<std::string>& src, const std::vector<std::string>& dst, const Block& b)
+	{
+		std::vector<std::pair<int, int>> out;
 		const int n = b.a1 - b.a0, m = b.b1 - b.b0;
-		if (n * m > 400)
-			return;
-		std::vector<double> sim((size_t)(n * m));
-		for (int i = 0; i < n; i++)
-			for (int j = 0; j < m; j++)
-				sim[(size_t)(i * m + j)] = similarity(src[(size_t)(b.a0 + i)], dst[(size_t)(b.b0 + j)]);
-		std::vector<double> best((size_t)((n + 1) * (m + 1)), 0.0);
-		auto at = [&](int i, int j) -> double& { return best[(size_t)(i * (m + 1) + j)]; };
+		if (n <= 0 || m <= 0 || (long long)n * m > 250000)
+			return out;
+		std::vector<std::unordered_set<std::string>> sa, sb;
+		for (int i = 0; i < n; i++) sa.push_back(word_set(src[(size_t)(b.a0 + i)]));
+		for (int j = 0; j < m; j++) sb.push_back(word_set(dst[(size_t)(b.b0 + j)]));
+		std::vector<double> sim((size_t)n * m), best((size_t)(n + 1) * (m + 1), 0.0);
+		auto at = [&](int i, int j) -> double& { return best[(size_t)i * (m + 1) + j]; };
 		for (int i = n - 1; i >= 0; i--)
 			for (int j = m - 1; j >= 0; j--)
 			{
-				double v = std::max(at(i + 1, j), at(i, j + 1));
-				const double s = sim[(size_t)(i * m + j)];
-				if (s >= 0.7)
-					v = std::max(v, at(i + 1, j + 1) + 1.0);				// as many pairs as possible; ties go to the first paragraphs
-				at(i, j) = v;
+				const double s = sim[(size_t)i * m + j] = similarity(sa[(size_t)i], sb[(size_t)j]);
+				at(i, j) = std::max(at(i + 1, j), at(i, j + 1));
+				if (s >= 0.4)
+					at(i, j) = std::max(at(i, j), at(i + 1, j + 1) + s);
 			}
-		int i = 0, j = 0;
-		while (i < n && j < m)
+		for (int i = 0, j = 0; i < n && j < m;)
 		{
-			const double s = sim[(size_t)(i * m + j)];
-			if (s >= 0.7 && at(i, j) == at(i + 1, j + 1) + 1.0)
-			{
-				words(src[(size_t)(b.a0 + i)], dst[(size_t)(b.b0 + j)], b.a0 + i, b.b0 + j, r);
-				i++; j++;
-			}
+			const double s = sim[(size_t)i * m + j];
+			if (s >= 0.4 && at(i, j) == at(i + 1, j + 1) + s)
+				out.push_back({ b.a0 + i++, b.b0 + j++ });
 			else if (at(i, j) == at(i + 1, j)) i++;
 			else j++;
 		}
+		return out;
 	}
 
 	Result compute(const std::vector<std::string>& src, const std::vector<std::string>& dst, const std::vector<std::pair<int, int>>& pins)
@@ -462,11 +464,27 @@ namespace diff
 				r.changed += db;
 				for (int k = 0; k < da; k++) r.src_marks.push_back({ b.a0 + k, Changed });
 				for (int k = 0; k < db; k++) r.dst_marks.push_back({ b.b0 + k, Changed });
+				std::vector<std::pair<int, int>> matched = match_block(src, dst, b);
 				if (da == db)
+				{
+					// The paragraphs left alone face each other when they are at the same place
+					std::vector<bool> used_a((size_t)da, false), used_b((size_t)db, false);
+					for (const auto& m : matched) { used_a[(size_t)(m.first - b.a0)] = true; used_b[(size_t)(m.second - b.b0)] = true; }
 					for (int k = 0; k < da; k++)
-						words(src[b.a0 + k], dst[b.b0 + k], b.a0 + k, b.b0 + k, r);
-				else
-					words_in_block(src, dst, b, r);
+						if (!used_a[(size_t)k] && !used_b[(size_t)k])
+							matched.push_back({ b.a0 + k, b.b0 + k });
+					std::sort(matched.begin(), matched.end());
+				}
+				else if (matched.empty())
+					matched.push_back({ b.a0, b.b0 });
+				int last_b = -1;
+				for (const auto& m : matched)
+					if (m.second > last_b)
+					{
+						words(src[(size_t)m.first], dst[(size_t)m.second], m.first, m.second, r);
+						r.pairs.push_back(m);
+						last_b = m.second;
+					}
 			}
 			else if (da > 0)
 			{
@@ -495,7 +513,17 @@ namespace diff
 				continue;
 			}
 			if (p >= f0)
-				return t1 > t0 ? t0 + std::min(p - f0, t1 - t0 - 1) : t0;			// inside a difference: the matching paragraph, or the next one if the paragraph was added
+			{
+				if (t1 <= t0)
+					return t0;														// the paragraph was added: the next one
+				int from = f0, to = t0;												// inside a difference: follow the paragraphs which face each other
+				for (const auto& m : r.pairs)
+				{
+					const int mf = from_dst ? m.second : m.first, mt = from_dst ? m.first : m.second;
+					if (mf >= f0 && mf <= p && mf >= from) { from = mf; to = mt; }
+				}
+				return std::min(to + (p - from), t1 - 1);
+			}
 			break;
 		}
 		return std::max(0, p + offset);

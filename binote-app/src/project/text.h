@@ -81,6 +81,7 @@ namespace diff
 		std::vector<Word> src_words, dst_words;
 		int changed = 0, added = 0, removed = 0;
 		std::vector<Block> blocks;						// what differs, in order: outside of them the paragraphs are the same
+		std::vector<std::pair<int, int>> pairs;	// facing paragraphs (source, destination) inside the blocks
 	};
 
 	// Paragraph of the other text which faces a paragraph (0-based), to scroll both texts together even when paragraphs were added or removed

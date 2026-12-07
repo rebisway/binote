@@ -890,7 +890,15 @@ void App::draw_body()
 		const bool a = ImGuiProse::ScrolledByUser(_src.editor), b = ImGuiProse::ScrolledByUser(_dst.editor);
 		if (_s.sync_scroll && !_src.preview && !_dst.preview)
 		{
+			const bool aligned = _s.align_paragraphs;
 			auto src_to_dst = [&]() {
+				if (aligned)
+				{
+					// Facing paragraphs are at the same height: the same scroll in both panes
+					ImGuiProse::SetScrollY(_dst.editor, ImGuiProse::GetScrollY(_src.editor));
+					_sync_settle = 3;
+					return;
+				}
 				ImGuiProseScrollAnchor anchor = ImGuiProse::GetScrollAnchor(_src.editor);
 				if (anchor.Paragraph > 0)
 					anchor.Paragraph = diff::map_src_to_dst(_align, anchor.Paragraph - 1) + 1;
@@ -898,6 +906,13 @@ void App::draw_body()
 				_sync_settle = 3;
 			};
 			auto dst_to_src = [&]() {
+				if (aligned)
+				{
+					// Facing paragraphs are at the same height: the same scroll in both panes
+					ImGuiProse::SetScrollY(_src.editor, ImGuiProse::GetScrollY(_dst.editor));
+					_sync_settle = 3;
+					return;
+				}
 				ImGuiProseScrollAnchor anchor = ImGuiProse::GetScrollAnchor(_dst.editor);
 				if (anchor.Paragraph > 0)
 					anchor.Paragraph = diff::map_dst_to_src(_align, anchor.Paragraph - 1) + 1;
@@ -955,8 +970,9 @@ void App::update_spacers()
 	{
 		for (; sp < b.a0 && dp < b.b0; sp++, dp++)
 			pairs.push_back({ sp, dp });
-		if (b.a1 > b.a0 && b.b1 > b.b0)
-			pairs.push_back({ b.a0, b.b0 });
+		for (const auto& m : _align.pairs)
+			if (m.first >= b.a0 && m.first < b.a1)
+				pairs.push_back(m);
 		sp = b.a1;
 		dp = b.b1;
 	}

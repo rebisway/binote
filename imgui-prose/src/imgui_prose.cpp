@@ -156,6 +156,7 @@ struct ImGuiProseEditor
     bool                            PendingAnchor, PendingFraction;
     ImGuiProseScrollAnchor          PendingAnchorValue;
     float                           PendingFractionValue;
+    float                           PendingY;
     ImGuiProseScrollAnchor          CurrentAnchor;
     float                           CurrentFraction;
 
@@ -189,6 +190,7 @@ struct ImGuiProseEditor
         ProgrammaticFrames = 0;
         PendingAnchor = PendingFraction = false;
         PendingFractionValue = 0.0f;
+        PendingY = -1.0f;
         CurrentFraction = 0.0f;
         ViewOrigin = ImVec2(0, 0);
         ViewTextLeft = ViewPad = ViewRowHeight = ViewFontSize = 0.0f;
@@ -1299,6 +1301,12 @@ bool ImGuiProse::Render(ImGuiProseEditor* ed, const char* str_id, const ImGuiPro
                 ed->ProgrammaticFrames = 2;
             }
         }
+        else if (ed->PendingY >= 0.0f)
+        {
+            ImGui::SetScrollY(ImMin(ed->PendingY, ed->ScrollMaxY));
+            ed->PendingY = -1.0f;
+            ed->ProgrammaticFrames = 2;
+        }
         else if (ed->PendingFraction)
         {
             ed->PendingFraction = false;
@@ -1745,6 +1753,9 @@ void ImGuiProse::SetScrollAnchor(ImGuiProseEditor* ed, ImGuiProseScrollAnchor an
     ed->PendingAnchor = true;
     ed->PendingAnchorValue = anchor;
 }
+
+float ImGuiProse::GetScrollY(ImGuiProseEditor* ed)                          { return ed->PrevScrollY; }
+void ImGuiProse::SetScrollY(ImGuiProseEditor* ed, float y)                   { ed->PendingY = ImMax(y, 0.0f); }
 
 void ImGuiProse::SetScrollFraction(ImGuiProseEditor* ed, float fraction)
 {

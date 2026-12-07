@@ -253,5 +253,7 @@ namespace ImGuiProse
     IMGUI_PROSE_API void                SetScrollAnchor(ImGuiProseEditor* editor, ImGuiProseScrollAnchor anchor);   // Applied by the next Render
     IMGUI_PROSE_API float               GetScrollFraction(ImGuiProseEditor* editor);                         // 0..1 of the scroll range
     IMGUI_PROSE_API void                SetScrollFraction(ImGuiProseEditor* editor, float fraction);         // Applied by the next Render
+    IMGUI_PROSE_API float               GetScrollY(ImGuiProseEditor* editor);                                // Pixels, as of the last Render
+    IMGUI_PROSE_API void                SetScrollY(ImGuiProseEditor* editor, float y);                       // Applied by the next Render
     IMGUI_PROSE_API bool                ScrolledByUser(ImGuiProseEditor* editor);                            // The view moved in the last Render (wheel, scroll bar, caret), not by a Set call
 }

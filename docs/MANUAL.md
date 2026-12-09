@@ -27,7 +27,7 @@ At the very first start, a **Welcome** window asks for the language of the inter
 
 ![Main window](images/main-light.png)
 
-- **Left**: the project tree (chapters and their headings; a click goes there). **F2** shows or hides it. A **right click** on a chapter gives **Exclude from the project**: the file stays in the folder but is not a chapter any more (it is not listed, searched, counted or exported). The excluded files are not in the tree: the **⊘** button at the top of the tree opens the window *Excluded files*, with a **Put back** button for each one (it goes to the end of the chapters). Chapters are reordered by **dragging** them in the tree (or with the arrows), and the **↻** button of the tree reads the folder again, for files added, removed or renamed outside Binote (the chapter on screen and its unsaved changes are kept). The project must keep at least one chapter, and the choice is saved in `binote.json` (`"Excluded"`).
+- **Left**: the project tree (chapters and their headings; a click goes there). **F2** shows or hides it. A **right click** on a chapter gives **Exclude from the project**: the file stays in the folder but is not a chapter any more (it is not listed, searched, counted or exported). The excluded files are not in the tree: the **⊘** button at the top of the tree opens the window *Excluded files*, with a **Put back** button for each one (it goes to the end of the chapters). Chapters are reordered by **dragging** them in the tree (or with the arrows), and the **↻** button of the tree reads the folder again, for files added, removed or renamed outside Binote (the chapter on screen and its unsaved changes are kept). The project must keep at least one chapter, and the choice is saved in `binote.json` (`"Excluded"`). A working document, such as the story bible or notes, is better kept in the project: right click, **Out of exports and statistics**. It stays in the tree (dimmed), is read, edited and searched like a chapter, but is left out of the exports, the merged file, the table of contents, the word counts and the style analysis of the project (`"NotExported"` in `binote.json`). It can still be exported alone, as the current file.
 - **Middle**: the **original**, the text you start from, read-only. Its title bar is blue.
 - **Right**: the **work**, where you write. Its title bar is green.
 - The two columns of numbers are the **line numbers** (grey) and the **paragraph numbers** (orange). A paragraph is a line which is not blank.
@@ -326,6 +326,8 @@ Edit, **Check** the syntax, **Test** on the current text, **New** and **Duplicat
 
 Formats: **PDF**, **Word** (.docx), **EPUB 3**, **HTML**, **Markdown** (one file). Options: *Title*, *Author*, *Title page*, *Each chapter starts on a new page*, and the *File* to write; *Open the folder* shows the result. Headings, emphasis, lists, quotes and code are kept. No external program is needed.
 
+**Footnotes** (`[^1]` or `[^label]` in the text, `[^1]: text` on its own line) are shown by the preview (the text of a note appears when the mouse is over its number, a click scrolls to it) and kept by the exports: real footnotes in Word, notes at the end of each chapter in PDF, HTML, EPUB and plain text. A second paragraph of a note must be indented by four spaces (exports only).
+
 ## Display and preferences
 
 ![Preferences](images/preferences.png)
@@ -413,7 +415,7 @@ A file or a folder given on the command line is opened at start (this is also wh
 
 | File | Where | Content |
 | --- | --- | --- |
-| `binote.json` | `.src` of the project | name, language, order of the chapters, excluded files |
+| `binote.json` | `.src` of the project | name, language, order of the chapters, excluded files, working documents |
 | `binote.notes` | `.src` of the project | the notes |
 | `binote.align` | `.src` of the project | the alignments of paragraphs |
 | `settings.ini`, `goals.ini`, `dictionary.txt` | `%AppData%\Binote` | preferences, objectives, personal words |

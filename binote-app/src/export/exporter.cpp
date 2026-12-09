@@ -27,6 +27,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 
 namespace fs = std::filesystem;
 
@@ -94,8 +95,64 @@ namespace exporter
 		return s.substr(a, s.find_last_not_of(" \t\r") - a + 1);
 	}
 
+	// The footnotes of a text: the definitions, and the numbers given to the ones which are called, in the order of the calls
+	struct Notes
+	{
+		std::map<std::string, std::string> text;		// label -> text of the definition
+		std::map<std::string, int> number;				// label -> number
+		std::vector<std::string> order;					// labels by number
+	};
+
+	// "[^label]: text" at the start of a line (at most three spaces before)
+	static bool note_definition(const std::string& line, std::string& label, std::string& text)
+	{
+		const size_t a = line.find_first_not_of(' ');
+		if (a == std::string::npos || a > 3 || line.compare(a, 2, "[^") != 0)
+			return false;
+		const size_t close = line.find("]:", a + 2);
+		if (close == std::string::npos || close == a + 2)
+			return false;
+		label = line.substr(a + 2, close - a - 2);
+		if (label.find_first_of(" \t]") != std::string::npos)
+			return false;
+		text = trim(line.substr(close + 2));
+		return true;
+	}
+
+	// Takes the definitions out of a text (with their indented continuation lines); what is left is returned
+	static std::string take_notes(const std::string& text, Notes& notes)
+	{
+		std::string rest, current;
+		bool fence = false;
+		for (size_t pos = 0; pos <= text.size();)
+		{
+			size_t eol = text.find('\n', pos);
+			if (eol == std::string::npos)
+				eol = text.size();
+			const std::string line = text.substr(pos, eol - pos), t = trim(line);
+			pos = eol + 1;
+			if (t.rfind("```", 0) == 0 || t.rfind("~~~", 0) == 0)
+				fence = !fence;
+			std::string label, value;
+			if (!fence && note_definition(line, label, value))
+			{
+				current = label;
+				notes.text[label] = value;
+			}
+			else if (!current.empty() && !t.empty() && (line.rfind("    ", 0) == 0 || line[0] == '\t'))
+				notes.text[current] += " " + t;
+			else
+			{
+				if (!t.empty())
+					current.clear();
+				rest += line + "\n";
+			}
+		}
+		return rest;
+	}
+
 	// Inline: **bold**, *italic*, _italic_, `code`, [text](link); the other marks are dropped
-	static std::vector<Run> inline_runs(const std::string& text, bool markdown)
+	static std::vector<Run> inline_runs(const std::string& text, bool markdown, Notes* notes = nullptr)
 	{
 		std::vector<Run> runs;
 		if (!markdown)
@@ -143,6 +200,22 @@ namespace exporter
 				const size_t close = text.find(')', i);
 				if (close != std::string::npos) i = close;
 			}
+			else if (c == '[' && notes && i + 1 < text.size() && text[i + 1] == '^' && text.find(']', i) != std::string::npos
+				&& notes->text.count(text.substr(i + 2, text.find(']', i) - i - 2)))
+			{
+				const size_t close = text.find(']', i);
+				const std::string label = text.substr(i + 2, close - i - 2);
+				if (!notes->number.count(label))
+				{
+					notes->order.push_back(label);
+					notes->number[label] = (int)notes->order.size();
+				}
+				flush();
+				Run call{ std::to_string(notes->number[label]), false, false, false };
+				call.note = notes->number[label];
+				runs.push_back(call);
+				i = close;
+			}
 			else if (c == '[')
 			{
 				// link: the text stays
@@ -172,8 +245,10 @@ namespace exporter
 	}
 
 	// Cuts a text into blocks (heading, paragraph, list item, quote, code, rule) with inline runs (bold, italic, code, link)
-	std::vector<Block> parse(const std::string& text, bool markdown)
+	std::vector<Block> parse(const std::string& source, bool markdown)
 	{
+		Notes notes;
+		const std::string text = markdown ? take_notes(source, notes) : source;
 		std::vector<Block> blocks;
 		bool in_fence = false;
 		size_t pos = 0;
@@ -215,7 +290,7 @@ namespace exporter
 						title.pop_back();
 					b.type = Block::Heading;
 					b.level = (int)h;
-					b.runs = inline_runs(trim(title), true);
+					b.runs = inline_runs(trim(title), true, &notes);
 					blocks.push_back(b);
 					continue;
 				}
@@ -228,14 +303,14 @@ namespace exporter
 				if (t[0] == '>')
 				{
 					b.type = Block::Quote;
-					b.runs = inline_runs(trim(t.substr(1)), true);
+					b.runs = inline_runs(trim(t.substr(1)), true, &notes);
 					blocks.push_back(b);
 					continue;
 				}
 				if ((t[0] == '-' || t[0] == '*' || t[0] == '+') && t.size() > 2 && t[1] == ' ')
 				{
 					b.type = Block::Bullet;
-					b.runs = inline_runs(trim(t.substr(2)), true);
+					b.runs = inline_runs(trim(t.substr(2)), true, &notes);
 					blocks.push_back(b);
 					continue;
 				}
@@ -246,7 +321,7 @@ namespace exporter
 				{
 					b.type = Block::Numbered;
 					b.number = ++number;
-					b.runs = inline_runs(trim(t.substr(d + 1)), true);
+					b.runs = inline_runs(trim(t.substr(d + 1)), true, &notes);
 					blocks.push_back(b);
 					continue;
 				}
@@ -258,14 +333,22 @@ namespace exporter
 						cells += c == '|' ? ' ' : c;
 					if (cells.find_first_not_of(" -:") == std::string::npos)
 						continue;
-					b.runs = inline_runs(trim(cells), true);
+					b.runs = inline_runs(trim(cells), true, &notes);
 					blocks.push_back(b);
 					continue;
 				}
 			}
-			b.runs = inline_runs(t, markdown);
+			b.runs = inline_runs(t, markdown, &notes);
 			if (!b.runs.empty())
 				blocks.push_back(b);
+		}
+		for (size_t n = 0; n < notes.order.size(); n++)
+		{
+			Block b;
+			b.type = Block::Note;
+			b.number = (int)n + 1;
+			b.runs = inline_runs(notes.text[notes.order[n]], true);
+			blocks.push_back(b);
 		}
 		return blocks;
 	}
@@ -444,11 +527,19 @@ namespace exporter
 	//-------------------------------------------------------------------------
 
 	// Inline runs as HTML
-	static std::string runs_html(const std::vector<Run>& runs)
+	static std::string runs_html(const std::vector<Run>& runs, const std::string& prefix = std::string(), std::set<int>* called = nullptr)
 	{
 		std::string o;
 		for (const Run& r : runs)
 		{
+			if (r.note)
+			{
+				// Only the first call of a note carries the target of the way back
+				const std::string n = std::to_string(r.note);
+				const bool first = called && called->insert(r.note).second;
+				o += "<sup><a" + (first ? " id=\"" + prefix + "ref" + n + "\"" : std::string()) + " href=\"#" + prefix + "fn" + n + "\">" + n + "</a></sup>";
+				continue;
+			}
 			std::string t = xml_escape(r.text);
 			if (r.code) t = "<code>" + t + "</code>";
 			if (r.italic) t = "<em>" + t + "</em>";
@@ -459,9 +550,12 @@ namespace exporter
 	}
 
 	// Blocks as HTML (also used by the EPUB chapters)
-	static std::string blocks_html(const std::vector<Block>& blocks)
+	// prefix: makes the anchors of the footnotes differ from one chapter to the other
+	static std::string blocks_html(const std::vector<Block>& blocks, const std::string& prefix)
 	{
 		std::string o;
+		std::set<int> called;
+		bool notes = false;
 		std::string open_list;							// "ul" or "ol"
 		auto close_list = [&]() { if (!open_list.empty()) o += "</" + open_list + ">\n"; open_list.clear(); };
 		for (const Block& b : blocks)
@@ -470,9 +564,15 @@ namespace exporter
 				close_list();
 			switch (b.type)
 			{
-			case Block::Heading: o += "<h" + std::to_string(std::min(b.level, 6)) + ">" + runs_html(b.runs) + "</h" + std::to_string(std::min(b.level, 6)) + ">\n"; break;
+			case Block::Note:
+				if (!notes)
+					o += "<hr/>\n<ol class=\"notes\">\n";
+				notes = true;
+				o += "<li id=\"" + prefix + "fn" + std::to_string(b.number) + "\">" + runs_html(b.runs) + " <a href=\"#" + prefix + "ref" + std::to_string(b.number) + "\">\xE2\x86\xA9</a></li>\n";
+				break;
+			case Block::Heading: o += "<h" + std::to_string(std::min(b.level, 6)) + ">" + runs_html(b.runs, prefix, &called) + "</h" + std::to_string(std::min(b.level, 6)) + ">\n"; break;
 			case Block::Rule: o += "<p class=\"rule\">* * *</p>\n"; break;
-			case Block::Quote: o += "<blockquote><p>" + runs_html(b.runs) + "</p></blockquote>\n"; break;
+			case Block::Quote: o += "<blockquote><p>" + runs_html(b.runs, prefix, &called) + "</p></blockquote>\n"; break;
 			case Block::Bullet:
 			case Block::Numbered:
 			{
@@ -483,13 +583,15 @@ namespace exporter
 					o += "<" + kind + ">\n";
 					open_list = kind;
 				}
-				o += "<li>" + runs_html(b.runs) + "</li>\n";
+				o += "<li>" + runs_html(b.runs, prefix, &called) + "</li>\n";
 				break;
 			}
-			default: o += "<p>" + runs_html(b.runs) + "</p>\n";
+			default: o += "<p>" + runs_html(b.runs, prefix, &called) + "</p>\n";
 			}
 		}
 		close_list();
+		if (notes)
+			o += "</ol>\n";
 		return o;
 	}
 
@@ -500,7 +602,8 @@ namespace exporter
 		".rule { text-align: center; }\n"
 		".title { text-align: center; margin-top: 30%; }\n"
 		"blockquote { margin: 1em 2em; font-style: italic; }\n"
-		"code { font-family: Consolas, monospace; }\n";
+		"code { font-family: Consolas, monospace; }\n"
+		".notes { font-size: 0.85em; }\n";
 
 	// Title of a chapter: its first heading, else its name
 	static std::string chapter_blocks_title(const Chapter& c, const std::vector<Block>& blocks)
@@ -523,8 +626,8 @@ namespace exporter
 		std::string h = "<!DOCTYPE html>\n<html lang=\"" + xml_escape(o.language) + "\">\n<head>\n<meta charset=\"utf-8\">\n<title>" + xml_escape(o.title) + "</title>\n<style>\n" + CSS + "</style>\n</head>\n<body>\n";
 		if (o.title_page && !o.title.empty())
 			h += "<div class=\"title\"><h1>" + xml_escape(o.title) + "</h1>\n<p style=\"text-align:center\">" + xml_escape(o.author) + "</p></div>\n";
-		for (const Chapter& c : chapters)
-			h += std::string(o.page_break ? "<div style=\"page-break-before: always\">\n" : "<div>\n") + blocks_html(parse(c.text, o.markdown)) + "</div>\n";
+		for (size_t i = 0; i < chapters.size(); i++)
+			h += std::string(o.page_break ? "<div style=\"page-break-before: always\">\n" : "<div>\n") + blocks_html(parse(chapters[i].text, o.markdown), "c" + std::to_string(i + 1) + "-") + "</div>\n";
 		h += "</body>\n</html>\n";
 		std::ofstream f(fs::u8path(path), std::ios::binary | std::ios::trunc);
 		if (!f) { error = "Cannot write " + path; return false; }
@@ -545,6 +648,17 @@ namespace exporter
 		for (size_t i = 0; i < chapters.size(); i++)
 		{
 			std::string t = chapters[i].text;
+			if (chapters.size() > 1)
+			{
+				Notes notes;
+				take_notes(t, notes);
+				for (const auto& note : notes.text)
+				{
+					const std::string from = "[^" + note.first + "]", to = "[^c" + std::to_string(i + 1) + "-" + note.first + "]";
+					for (size_t at = t.find(from); at != std::string::npos; at = t.find(from, at + to.size()))
+						t.replace(at, from.size(), to);
+				}
+			}
 			while (!t.empty() && (t.back() == '\n' || t.back() == '\r'))
 				t.pop_back();
 			size_t a = 0;
@@ -568,7 +682,7 @@ namespace exporter
 	{
 		std::string t;
 		for (const Run& r : runs)
-			t += r.text;
+			t += r.note ? "[" + r.text + "]" : r.text;
 		return t;
 	}
 
@@ -590,6 +704,7 @@ namespace exporter
 				case Block::Bullet: chapter += "- " + text + "\n"; break;
 				case Block::Numbered: chapter += std::to_string(bl.number) + ". " + text + "\n"; break;
 				case Block::Rule: chapter += "* * *\n\n"; break;
+				case Block::Note: chapter += "[" + std::to_string(bl.number) + "] " + text + "\n"; break;
 				default: chapter += text + "\n\n"; break;
 				}
 				// A list is followed by an empty line
@@ -617,11 +732,27 @@ namespace exporter
 	// DOCX
 	//-------------------------------------------------------------------------
 
-	static std::string runs_docx(const std::vector<Run>& runs, bool force_italic = false, bool force_bold = false)
+	// The footnotes of the Word document: Word numbers them in the order of the calls, through all the chapters
+	struct DocxNotes
+	{
+		std::map<int, int> ids;							// number in the chapter -> id in the document
+		int count = 0;
+	};
+
+	static std::string runs_docx(const std::vector<Run>& runs, DocxNotes* notes = nullptr, bool force_italic = false, bool force_bold = false)
 	{
 		std::string o;
 		for (const Run& r : runs)
 		{
+			if (r.note && notes)
+			{
+				const std::string sup = "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>";
+				if (notes->ids.count(r.note))			// called again: its number only
+					o += sup + "<w:t>" + std::to_string(notes->ids[r.note]) + "</w:t></w:r>";
+				else
+					o += sup + "<w:footnoteReference w:id=\"" + std::to_string(notes->ids[r.note] = ++notes->count) + "\"/></w:r>";
+				continue;
+			}
 			std::string props;
 			if (r.bold || force_bold) props += "<w:b/>";
 			if (r.italic || force_italic) props += "<w:i/>";
@@ -634,7 +765,8 @@ namespace exporter
 	// Word document (Office Open XML in a ZIP): styles for the headings, paragraphs, lists and quotes
 	static bool write_docx(const std::string& path, const std::vector<Chapter>& chapters, const Options& o, std::string& error)
 	{
-		std::string body;
+		std::string body, footnotes;
+		DocxNotes notes;
 		auto para = [&](const std::string& ppr, const std::string& runs) { body += "<w:p>" + (ppr.empty() ? std::string() : "<w:pPr>" + ppr + "</w:pPr>") + runs + "</w:p>"; };
 		if (o.title_page && !o.title.empty())
 		{
@@ -645,8 +777,15 @@ namespace exporter
 		for (size_t ci = 0; ci < chapters.size(); ci++)
 		{
 			bool first = true;
+			notes.ids.clear();
 			for (const Block& b : parse(chapters[ci].text, o.markdown))
 			{
+				if (b.type == Block::Note)
+				{
+					footnotes += "<w:footnote w:id=\"" + std::to_string(notes.ids[b.number]) + "\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
+						"<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>" + runs_docx(b.runs) + "</w:p></w:footnote>";
+					continue;
+				}
 				std::string ppr;
 				if (first && (o.page_break && (ci > 0 || o.title_page)))
 					ppr += "<w:pageBreakBefore/>";
@@ -654,22 +793,22 @@ namespace exporter
 				switch (b.type)
 				{
 				case Block::Heading:
-					para("<w:pStyle w:val=\"Heading" + std::to_string(std::min(b.level, 3)) + "\"/>" + ppr, runs_docx(b.runs));
+					para("<w:pStyle w:val=\"Heading" + std::to_string(std::min(b.level, 3)) + "\"/>" + ppr, runs_docx(b.runs, &notes));
 					break;
 				case Block::Rule:
 					para(ppr + "<w:jc w:val=\"center\"/>", "<w:r><w:t>* * *</w:t></w:r>");
 					break;
 				case Block::Quote:
-					para(ppr + "<w:ind w:left=\"720\"/>", runs_docx(b.runs, true));
+					para(ppr + "<w:ind w:left=\"720\"/>", runs_docx(b.runs, &notes, true));
 					break;
 				case Block::Bullet:
-					para(ppr + "<w:ind w:left=\"567\" w:hanging=\"283\"/>", "<w:r><w:t xml:space=\"preserve\">\xE2\x80\xA2 </w:t></w:r>" + runs_docx(b.runs));
+					para(ppr + "<w:ind w:left=\"567\" w:hanging=\"283\"/>", "<w:r><w:t xml:space=\"preserve\">\xE2\x80\xA2 </w:t></w:r>" + runs_docx(b.runs, &notes));
 					break;
 				case Block::Numbered:
-					para(ppr + "<w:ind w:left=\"567\" w:hanging=\"283\"/>", "<w:r><w:t xml:space=\"preserve\">" + std::to_string(b.number) + ". </w:t></w:r>" + runs_docx(b.runs));
+					para(ppr + "<w:ind w:left=\"567\" w:hanging=\"283\"/>", "<w:r><w:t xml:space=\"preserve\">" + std::to_string(b.number) + ". </w:t></w:r>" + runs_docx(b.runs, &notes));
 					break;
 				default:
-					para(ppr, runs_docx(b.runs));
+					para(ppr, runs_docx(b.runs, &notes));
 				}
 			}
 		}
@@ -688,6 +827,20 @@ namespace exporter
 			"<w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:pPr><w:keepNext/><w:spacing w:before=\"280\" w:after=\"160\"/><w:jc w:val=\"left\"/><w:outlineLvl w:val=\"1\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:b/><w:sz w:val=\"28\"/></w:rPr></w:style>"
 			"<w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:jc w:val=\"left\"/><w:outlineLvl w:val=\"2\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:b/><w:sz w:val=\"24\"/></w:rPr></w:style>"
 			"</w:styles>" });
+		if (!footnotes.empty())
+		{
+			auto add_to = [&e](const char* name, const char* before, const char* text)
+			{
+				for (ZipEntry& z : e)
+					if (z.name == name)
+						z.data.insert(z.data.rfind(before), text);
+			};
+			add_to("[Content_Types].xml", "</Types>", "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>");
+			add_to("word/_rels/document.xml.rels", "</Relationships>", "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>");
+			e.push_back({ "word/footnotes.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+				"<w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>"
+				"<w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>" + footnotes + "</w:footnotes>" });
+		}
 		return write_zip(path, e, error);
 	}
 
@@ -718,7 +871,7 @@ namespace exporter
 			std::string title = chapter_blocks_title(c, blocks);
 			if (title.empty())
 				title = "Chapitre " + std::to_string(index);
-			e.push_back({ "OEBPS/" + file, xhtml_head + xml_escape(title) + "</title><link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head>\n<body>\n" + blocks_html(blocks) + "</body></html>" });
+			e.push_back({ "OEBPS/" + file, xhtml_head + xml_escape(title) + "</title><link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head>\n<body>\n" + blocks_html(blocks, id + "-") + "</body></html>" });
 			manifest += "<item id=\"" + id + "\" href=\"" + file + "\" media-type=\"application/xhtml+xml\"/>\n";
 			spine += "<itemref idref=\"" + id + "\"/>\n";
 			nav += "<li><a href=\"" + file + "\">" + xml_escape(title) + "</a></li>\n";
@@ -851,6 +1004,7 @@ namespace exporter
 		int font;										// 1 roman, 2 bold, 3 italic, 4 mono (Courier)
 		double width;									// of the piece at 1 pt
 		bool space;
+		bool sup = false;								// call of footnote: smaller and raised
 	};
 
 	// A paragraph written with a font size; words are not cut except if one is longer than the line
@@ -862,6 +1016,17 @@ namespace exporter
 		for (const Run& r : runs)
 		{
 			const int font = force_font ? force_font : (r.code ? 4 : (r.bold ? 2 : (r.italic ? 3 : 1)));
+			if (r.note)
+			{
+				Piece p;
+				p.bytes = r.text;
+				p.font = 1;
+				p.space = false;
+				p.sup = true;
+				p.width = r.text.size() * 0.5 * 0.65;
+				pieces.push_back(p);
+				continue;
+			}
 			std::string word;
 			auto push = [&](bool space)
 			{
@@ -914,7 +1079,7 @@ namespace exporter
 				continue;
 			}
 			double pw = p.width * size;
-			if (l.width + pw > avail && !l.items.empty())
+			if (l.width + pw > avail && !l.items.empty() && !p.sup)		// a call stays with its word
 			{
 				while (!l.items.empty() && l.items.back().space)
 				{
@@ -950,14 +1115,14 @@ namespace exporter
 				size_t j = i;
 				std::string text;
 				double tw = 0.0;
-				while (j < l.items.size() && l.items[j].font == l.items[i].font)
+				while (j < l.items.size() && l.items[j].font == l.items[i].font && l.items[j].sup == l.items[i].sup)
 				{
 					text += l.items[j].bytes;
 					tw += l.items[j].width * size;
 					j++;
 				}
 				char buf[96];
-				snprintf(buf, sizeof(buf), "BT /F%d %.2f Tf %.2f %.2f Td ", l.items[i].font, size, x, w.y);
+				snprintf(buf, sizeof(buf), "BT /F%d %.2f Tf %.2f %.2f Td ", l.items[i].font, l.items[i].sup ? size * 0.65 : size, x, l.items[i].sup ? w.y + size * 0.38 : w.y);
 				w.cur += buf + PdfWriter::pdf_string(text) + " Tj ET\n";
 				x += tw;
 				i = j;
@@ -982,7 +1147,7 @@ namespace exporter
 		}
 		for (size_t ci = 0; ci < chapters.size(); ci++)
 		{
-			bool first = true;
+			bool first = true, notes = false;
 			for (const Block& b : parse(chapters[ci].text, o.markdown))
 			{
 				if (first && (o.page_break || w.page_number == 0))
@@ -997,6 +1162,25 @@ namespace exporter
 						w.new_page();
 					w.y -= b.level == 1 ? 18.0 : 12.0;
 					pdf_paragraph(w, b.runs, size, 0, 0, b.level == 1 ? 14.0 : 8.0, true, false, 2);
+					break;
+				}
+				case Block::Note:
+				{
+					if (!notes)
+					{
+						// A short rule before the notes of the chapter
+						if (w.y - 40.0 < w.margin)
+							w.new_page();
+						w.y -= 10.0;
+						char line[96];
+						snprintf(line, sizeof(line), "0.5 w %.2f %.2f m %.2f %.2f l S\n", w.margin, w.y, w.margin + 120.0, w.y);
+						w.cur += line;
+						w.y -= 2.0;
+						notes = true;
+					}
+					std::vector<Run> runs = { { std::to_string(b.number) + ". ", false, false, false } };
+					runs.insert(runs.end(), b.runs.begin(), b.runs.end());
+					pdf_paragraph(w, runs, 9.0, 14.0, -14.0, 2.0, false, false, 0);
 					break;
 				}
 				case Block::Rule:

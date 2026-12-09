@@ -85,7 +85,7 @@ void App::draw_export()
 	if (_project.is_folder && _project.docs.size() > 1 && _cur >= 0 && _cur < (int)_project.docs.size())
 	{
 		ImGui::TextUnformatted(TR("EXPORT_SCOPE"));
-		const std::string all = i18n::fmt(TR("EXPORT_SCOPE_FOLDER"), std::to_string(_project.docs.size()).c_str());
+		const std::string all = i18n::fmt(TR("EXPORT_SCOPE_FOLDER"), std::to_string(_project.chapter_count()).c_str());
 		const std::string one = i18n::fmt(TR("EXPORT_SCOPE_FILE"), _project.docs[_cur].rel.c_str());
 		if (ImGui::RadioButton(all.c_str(), &_export_scope, 0))
 			_export_path.clear();
@@ -144,6 +144,8 @@ void App::draw_export()
 			if (_project.is_folder && _export_scope == 1 && i != _cur)
 				continue;									// only the file being worked on
 			const Doc& d = _project.docs[i];
+			if (d.annex && _export_scope == 0 && _project.is_folder)
+				continue;									// a working document, unless it is the one chosen
 			std::string text;
 			if (!_export_source && i == _cur)
 				text = editor_text(_dst.editor);

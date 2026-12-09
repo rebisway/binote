@@ -175,7 +175,7 @@ void App::frame()
 		_diff = _s.show_diff ? _align : diff::Result();
 		// Paragraphs were added or removed: the destination goes back to the paragraph which faces the one at the top of the source
 			_sync_settle = 3;
-		if (_s.sync_scroll && !_src.preview && !_dst.preview)
+		if (_s.sync_scroll && !reading() && !_s.dest_only && !_src.preview && !_dst.preview)
 		{
 			ImGuiProseScrollAnchor anchor = ImGuiProse::GetScrollAnchor(_src.editor);
 			if (anchor.Paragraph > 0)
@@ -879,10 +879,14 @@ void App::draw_body()
 		ImGui::SameLine();
 	}
 	const float remaining = ImGui::GetContentRegionAvail().x;
-	if (reading())
-		draw_pane(_src, "##src", remaining, body_h);
-	else if (_s.dest_only)
-		draw_pane(_dst, "##dst", remaining, body_h);
+	if (reading() || _s.dest_only)
+	{
+		update_spacers();								// a single text: no space left by the alignment of the two panes
+		if (reading())
+			draw_pane(_src, "##src", remaining, body_h);
+		else
+			draw_pane(_dst, "##dst", remaining, body_h);
+	}
 	else
 	{
 		const float usable = remaining - 6.0f;
@@ -1079,7 +1083,15 @@ void App::draw_tree(float width, float height)
 		if (i == _cur)
 			flags |= ImGuiTreeNodeFlags_Selected;
 		const std::string label = std::string(d.dirty ? "\xE2\x97\x8F " : "") + d.rel;
+		if (d.annex)
+			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 		const bool open = ImGui::TreeNodeEx((void*)(intptr_t)(i + 1), flags, "%s", label.c_str());
+		if (d.annex)
+		{
+			ImGui::PopStyleColor();
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip("%s", TR("TREE_ANNEX_TIP"));
+		}
 		// The last tag of the chapter, dimmed, left of the dot
 		const std::string& mark = last_tag(d);
 		if (!mark.empty())
@@ -1136,6 +1148,8 @@ void App::draw_tree(float width, float height)
 		{
 			if (ImGui::MenuItem(TR("TREE_EXCLUDE"), nullptr, false, _project.docs.size() > 1))
 				_exclude_request = i;
+			if (ImGui::MenuItem(TR("TREE_ANNEX"), nullptr, d.annex))
+				_project.set_annex(i, !d.annex);
 			if (ImGui::MenuItem(TR("TREE_SET_ORIGINAL"), nullptr, false, d.modified || d.dirty))
 				_original_request = i;
 			if (ImGui::MenuItem(TR("MENU_TAG"), nullptr, false, i == _cur))
@@ -2628,6 +2642,8 @@ void App::draw_stats()
 		{
 			for (int i = 0; i < (int)_project.docs.size(); i++)
 			{
+				if (_project.docs[i].annex)
+					continue;
 				const float frac = _goal_chapter > 0 ? std::min(1.0f, (float)_chapter_words[i] / _goal_chapter) : 0.0f;
 				char text[64];
 				snprintf(text, sizeof(text), "%d", i == _cur ? _stats_dst.words : _chapter_words[i]);

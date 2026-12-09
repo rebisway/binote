@@ -541,6 +541,8 @@ bool App::merge_files(const std::string& path)
 	std::string all;
 	for (int i = 0; i < (int)_project.docs.size(); i++)
 	{
+		if (_project.docs[i].annex)
+			continue;
 		std::string text;
 		if (i == _cur)
 			text = editor_text(_dst.editor);
@@ -1047,8 +1049,9 @@ void App::generate_toc()
 	refresh_headings();
 	std::vector<toc::Chapter> chapters;
 	for (const Doc& d : _project.docs)
-		chapters.push_back({ d.rel, d.headings });
-	_toc_multi = _project.is_folder && _project.docs.size() > 1;
+		if (!d.annex)
+			chapters.push_back({ d.rel, d.headings });
+	_toc_multi = _project.is_folder && chapters.size() > 1;
 	_toc_text = toc::generate(chapters, _s.markdown, _toc_multi);
 	_show_toc = true;
 }
@@ -1451,6 +1454,8 @@ void App::count_project()
 	for (int i = 0; i < (int)_project.docs.size(); i++)
 	{
 		int words = 0;
+		if (_project.docs[i].annex)
+			continue;
 		if (i == _cur)
 			words = _stats_dst.words;
 		else
@@ -1679,6 +1684,8 @@ void App::run_style()
 		for (int i = 0; i < (int)_project.docs.size(); i++)
 		{
 			const Doc& d = _project.docs[i];
+			if (d.annex)
+				continue;
 			std::vector<std::string> lines;
 			if (i == _cur && (!_style_source || _tag_view < 0))
 				lines = editor_lines(pane.editor);

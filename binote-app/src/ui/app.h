@@ -442,6 +442,8 @@ private:
 	void save_notes();
 	void locate_notes();
 	void add_note_here();
+	void jump_mark(int dir);			// previous (-1) or next (1) mark or note, through the chapters
+	void toggle_mark(int para);			// "to be reworked" mark on a paragraph: a note made in one click
 	void draw_notes();
 
 	// Alignment pins (binote.align): paragraphs of the source and of the destination declared to face each other
@@ -574,6 +576,8 @@ private:
 	int selection_words();
 	void draw_prefs();
 	void draw_prefs_colors();
+	void draw_prefs_shortcuts();
+	int _capture_shortcut = -1;			// action waiting for its new keys
 	void draw_dialogs();
 	void draw_find();
 	void draw_history();

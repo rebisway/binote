@@ -286,6 +286,38 @@ namespace grammar
 			}
 	}
 
+	// Any language: several spaces in a row, spaces at the end of the paragraph, a space before a comma or a full stop
+	static void rule_spaces(const Ctx& c)
+	{
+		const std::string& s = c.text;
+		const size_t first = s.find_first_not_of(" 	");
+		size_t i = first == std::string::npos ? s.size() : first;		// the indentation is not an issue
+		while (i < s.size())
+		{
+			if (s[i] != ' ')
+			{
+				i++;
+				continue;
+			}
+			size_t j = i;
+			while (j < s.size() && s[j] == ' ')
+				j++;
+			Issue is;
+			is.rule = "any.spaces";
+			is.start = (int)i;
+			is.end = (int)j;
+			is.confidence = 0.9f;
+			// To remove: at the end, before a comma or a full stop (not an ellipsis); to shorten: two or more spaces
+			const bool drop = j >= s.size() || s[j] == ',' || (s[j] == '.' && (j + 1 >= s.size() || s[j + 1] == ' '));
+			if (drop || j - i >= 2)
+			{
+				is.suggestions.push_back(drop ? "" : " ");
+				c.out.push_back(is);
+			}
+			i = j;
+		}
+	}
+
 	// Any language: a sentence starts with a lower case letter
 	static void rule_capital(const Ctx& c)
 	{
@@ -796,6 +828,7 @@ namespace grammar
 		auto on = [&](const char* id) { return _ignored.find(id) == _ignored.end(); };
 		if (on("any.repeat")) rule_repeat(c);
 		if (on("any.capital")) rule_capital(c);
+		if (on("any.spaces")) rule_spaces(c);
 		if (_language == "fr")
 		{
 			if (on("fr.a")) rule_fr_a(c);

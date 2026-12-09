@@ -27,7 +27,7 @@ At the very first start, a **Welcome** window asks for the language of the inter
 
 ![Main window](images/main-light.png)
 
-- **Left**: the project tree (chapters and their headings; a click goes there). **F9** shows or hides it. A **right click** on a chapter gives **Exclude from the project**: the file stays in the folder but is not a chapter any more (it is not listed, searched, counted or exported). The excluded files are not in the tree: the **⊘** button at the top of the tree opens the window *Excluded files*, with a **Put back** button for each one (it goes to the end of the chapters). Chapters are reordered by **dragging** them in the tree (or with the arrows), and the **↻** button of the tree reads the folder again, for files added, removed or renamed outside Binote (the chapter on screen and its unsaved changes are kept). The project must keep at least one chapter, and the choice is saved in `binote.json` (`"Excluded"`).
+- **Left**: the project tree (chapters and their headings; a click goes there). **F2** shows or hides it. A **right click** on a chapter gives **Exclude from the project**: the file stays in the folder but is not a chapter any more (it is not listed, searched, counted or exported). The excluded files are not in the tree: the **⊘** button at the top of the tree opens the window *Excluded files*, with a **Put back** button for each one (it goes to the end of the chapters). Chapters are reordered by **dragging** them in the tree (or with the arrows), and the **↻** button of the tree reads the folder again, for files added, removed or renamed outside Binote (the chapter on screen and its unsaved changes are kept). The project must keep at least one chapter, and the choice is saved in `binote.json` (`"Excluded"`).
 - **Middle**: the **original**, the text you start from, read-only. Its title bar is blue.
 - **Right**: the **work**, where you write. Its title bar is green.
 - The two columns of numbers are the **line numbers** (grey) and the **paragraph numbers** (orange). A paragraph is a line which is not blank.
@@ -64,7 +64,7 @@ From left to right (each button shows its name when the mouse stays on it):
 | New, Open, Folder, Save | create a file, open a file, open a folder of chapters, save the work (Ctrl+N, Ctrl+O, Ctrl+Shift+O, Ctrl+S) |
 | Wrap, Line no., No. ¶ | word wrap, line numbers, paragraph numbers |
 | Differences, Sync | colour the differences with the original; scroll both panes together |
-| Tree | show or hide the project tree (F9) |
+| Tree | show or hide the project tree (F2) |
 | View mode (combo box) | *Original*, *Work* or *Dual view* |
 | Dark | light or dark theme (Ctrl+T) |
 | Markdown buttons | bold, italic, headings, lists, quote, link, code (Markdown texts; on a second row when the window is narrow) |
@@ -346,7 +346,7 @@ Formats: **PDF**, **Word** (.docx), **EPUB 3**, **HTML**, **Markdown** (one file
 - The *markers of the invisible characters*: one colour (with transparency) for each of the seven kinds of the colour key.
 - *Restore the default colours*.
 
-**View menu**: word wrap (Alt+Z), line and paragraph numbers, mark the differences, synchronized scrolling, the ghost lines of the aligned paragraphs, the markers of the spaces and of the invisible characters, the project tree (F9), the Original and Work views, the log (Ctrl+L) and its folder, the dark theme (Ctrl+T), a monospaced font in the editors, the highlight of the current paragraph (*None*, *Background*, *Text* or *Background + text*) and its colour, the language of the interface (English, French or Spanish), and the zoom (Ctrl++ and Ctrl+-).
+**View menu**: word wrap (Alt+Z), line and paragraph numbers, mark the differences, synchronized scrolling, the ghost lines of the aligned paragraphs, the markers of the spaces and of the invisible characters, the project tree (F2), the Original and Work views, the log (Ctrl+L) and its folder, the dark theme (Ctrl+T), a monospaced font in the editors, the highlight of the current paragraph (*None*, *Background*, *Text* or *Background + text*) and its colour, the language of the interface (English, French or Spanish), and the zoom (Ctrl++ and Ctrl+-).
 
 **Kind of text**: it follows the extension of the file, `.md` and `.markdown` for Markdown (headings, preview, Markdown buttons), `.txt` for plain text, and the status bar shows it (**MD** or **TXT**, left of the language). To read a text as Markdown, give it the extension `.md`.
 
@@ -387,7 +387,12 @@ The sample projects are in [`sample-cjk`](sample-cjk) (see [`sample-cjk/CREDITS.
 | Ctrl+R | Original view (reading) |
 | Ctrl+T | Dark theme |
 | Ctrl+L | Log |
-| F9 | Project tree |
+| F2 | Project tree |
+| F9 | Mark the paragraph to be reworked (or click in the margin of the work) |
+| F10 / F11 | Previous / next mark or note |
+| Ctrl+F2 | List of the marks and notes |
+
+The shortcuts can be changed in **File > Preferences > Shortcuts** (zoom and the editing keys are fixed).
 | Alt+Z | Word wrap |
 | Ctrl++ / Ctrl+- | Zoom |
 | Ctrl+Shift+U | Character map |

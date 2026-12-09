@@ -150,6 +150,67 @@ void App::add_note_here()
 	_open_note = true;
 }
 
+// Sets or removes the mark of a paragraph of the work. A note written by hand is opened, never removed by a click.
+void App::toggle_mark(int para)
+{
+	const Doc* d = current_doc();
+	const std::vector<std::string> paras = paragraphs(_dst.editor);
+	if (!d || para < 1 || para > (int)paras.size())
+		return;
+	for (const auto& np : _note_paras)
+		if (np.first == para)
+		{
+			if (_notes[(size_t)np.second].text == TR("NOTE_TODO"))
+				_notes.erase(_notes.begin() + np.second);
+			else
+			{
+				_note_edit = np.second;
+				snprintf(_note_text, sizeof(_note_text), "%s", _notes[(size_t)np.second].text.c_str());
+				_open_note = true;
+				return;
+			}
+			save_notes();
+			locate_notes();
+			rebuild_spans();
+			return;
+		}
+	_notes.push_back({ d->rel, note_anchor(paras[(size_t)para - 1]), para, TR("NOTE_TODO") });
+	save_notes();
+	locate_notes();
+	rebuild_spans();
+}
+
+// Goes to the mark which follows or precedes the caret, in the order of the chapters, going round at the ends
+void App::jump_mark(int dir)
+{
+	const Doc* d = current_doc();
+	if (!d || _notes.empty())
+		return;
+	const int para = ImGuiProse::GetParagraphOfLine(_dst.editor, ImGuiProse::GetCaret(_dst.editor).Line);
+	std::vector<std::pair<int, int>> marks;		// (chapter, paragraph)
+	for (const Note& n : _notes)
+		for (int i = 0; i < (int)_project.docs.size(); i++)
+			if (_project.docs[i].rel == n.doc)
+				marks.push_back({ i, n.para });
+	if (marks.empty())
+		return;
+	std::sort(marks.begin(), marks.end());
+	const std::pair<int, int> here(_cur, para);
+	auto it = dir > 0 ? std::upper_bound(marks.begin(), marks.end(), here) : std::lower_bound(marks.begin(), marks.end(), here);
+	if (dir > 0 && it == marks.end())
+		it = marks.begin();
+	else if (dir < 0)
+		it = (it == marks.begin() ? marks.end() : it) - 1;
+	const std::pair<int, int> target = *it;
+	if (target.first != _cur)
+		request_open_doc(target.first, 0);
+	if (_cur == target.first)
+	{
+		_active = &_dst;
+		go_to(1, target.second);
+	}
+}
+
 // Notes window (list of the notes, with the passage they are about) and the box to edit one
 void App::draw_notes()
 {
@@ -227,6 +288,9 @@ void App::draw_notes()
 		std::replace(text.begin(), text.end(), '\n', ' ');
 		if (text.size() > 140)
 			text.resize(140);
+		// The start of the paragraph tells what the line is about
+		const std::string passage = n.anchor;
+		text += "  \xE2\x80\x94  " + passage + "\xE2\x80\xA6";
 		const std::string label = n.doc + "  \xC2\xB6" + std::to_string(n.para) + "   " + text + "##note" + std::to_string(i);
 		if (ImGui::Selectable(label.c_str()))
 		{

@@ -86,6 +86,9 @@
     <ClCompile Include="src\ui\app_notes.cpp">
       <Filter>src\ui</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\shortcuts.cpp">
+      <Filter>src\ui</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\app_names.cpp">
       <Filter>src\ui</Filter>
     </ClCompile>

@@ -83,6 +83,7 @@ namespace util
 		bool show_log = false;
 		bool spell_check = true;
 		bool grammar_check = true;
+		std::string shortcuts;						// changed keyboard shortcuts (ui/shortcuts.h)
 		std::string grammar_ignored;				// rules which are switched off, separated by commas
 		bool python_seen = false;					// the notice about Python was shown at the first start
 		bool python_never = false;					// the user does not want to be reminded that Python is missing

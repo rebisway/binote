@@ -18,6 +18,7 @@
 // Binote - the application: interface
 
 #include "ui/app.h"
+#include "ui/shortcuts.h"
 #include "ui/dialog_buttons.h"
 #include <cstring>
 #include <cstdio>
@@ -218,55 +219,61 @@ void App::handle_shortcuts()
 	ImGuiIO& io = ImGui::GetIO();
 	if (ImGui::GetTopMostPopupModal() != nullptr)
 		return;
-	const bool ctrl = io.KeyCtrl, shift = io.KeyShift, alt = io.KeyAlt;
+	const bool ctrl = io.KeyCtrl, alt = io.KeyAlt;
 	auto pressed = [](ImGuiKey k) { return ImGui::IsKeyPressed(k, false); };
 
-	if (ctrl && alt && pressed(ImGuiKey_A) && _has_project)
-		pin_here();
-	if (ctrl && alt && pressed(ImGuiKey_N))
-		add_note_here();
-	// Ctrl+F7 spelling, Ctrl+F8 grammar, Ctrl+F9 list of the problems (the keys alone are the typography and the differences)
-	if (ctrl && !alt && !shift && pressed(ImGuiKey_F7))
-		toggle_spell();
-	if (ctrl && !alt && !shift && pressed(ImGuiKey_F8))
-		toggle_grammar();
-	if (ctrl && !alt && !shift && pressed(ImGuiKey_F9))
-		_show_problems = !_show_problems;
+	using namespace shortcuts;
+	if (Pressed(SC_PIN) && _has_project) pin_here();
+	if (Pressed(SC_MARK)) toggle_mark(ImGuiProse::GetParagraphOfLine(_dst.editor, ImGuiProse::GetCaret(_dst.editor).Line));
+	if (Pressed(SC_PREV_MARK)) jump_mark(-1);
+	if (Pressed(SC_NEXT_MARK)) jump_mark(1);
+	if (Pressed(SC_NOTES)) _show_notes = !_show_notes;
+	if (Pressed(SC_NOTE)) add_note_here();
+	if (Pressed(SC_TREE)) toggle(_s.show_tree);
+	if (Pressed(SC_NEW)) new_file();
+	std::string p;
+	if (Pressed(SC_OPEN_FILE) && dialog::open_file_dialog("", p, "Texte / Markdown", "*.md;*.markdown;*.txt")) open_file_path(p);
+	if (Pressed(SC_OPEN_FOLDER) && dialog::pick_folder_dialog("", p)) open_folder_path(p);
+	if (Pressed(SC_SAVE)) save();
+	if (Pressed(SC_FIND)) { _show_find = true; _find_focus = true; _find_all_chapters = false; }
+	if (Pressed(SC_FIND_ALL)) { _show_find = true; _find_focus = true; _find_all_chapters = true; }
+	if (Pressed(SC_FIND_NEXT)) find_next(1);
+	if (Pressed(SC_FIND_PREV)) find_next(-1);
+	if (Pressed(SC_GOTO)) { _open_goto = true; _goto_value = 1; }
+	if (Pressed(SC_NEXT_PARA)) move_paragraph(1);
+	if (Pressed(SC_PREV_PARA)) move_paragraph(-1);
+	if (Pressed(SC_NEXT_DIFF)) jump_diff(1);
+	if (Pressed(SC_PREV_DIFF)) jump_diff(-1);
+	if (Pressed(SC_CHARMAP)) _show_charmap = true;
+	if (Pressed(SC_COPY_PLAIN)) copy_plain();
+	if (Pressed(SC_BOLD)) md_wrap("**", "**");
+	if (Pressed(SC_ITALIC)) md_wrap("*", "*");
+	if (Pressed(SC_LINK)) md_link();
+	if (Pressed(SC_NBSP)) insert_text(typography::NBSP);
+	if (Pressed(SC_NNBSP)) insert_text(typography::NNBSP);
+	if (Pressed(SC_WRAP)) toggle(_s.wrap);
+	if (Pressed(SC_READING)) set_reading(!reading());
+	if (Pressed(SC_LOG)) toggle(_s.show_log);
+	if (Pressed(SC_DARK)) toggle(_s.dark);
+	if (Pressed(SC_HISTORY))
+		if (Doc* d = current_doc()) { _snapshots = history_list(d->dst_path); _snapshot_selected = -1; _show_history = true; }
+	if (Pressed(SC_SPELL)) toggle_spell();
+	if (Pressed(SC_GRAMMAR)) toggle_grammar();
+	if (Pressed(SC_PROBLEMS)) _show_problems = !_show_problems;
+	if (Pressed(SC_TYPO_PARA)) fix_typography(false);
+	if (Pressed(SC_TYPO_CHAPTER)) fix_typography(true);
+
+	// Zoom keys are fixed (they differ with the keyboard layout)
 	if (ctrl && !alt)
 	{
-		if (!shift && pressed(ImGuiKey_B)) md_wrap("**", "**");
-		else if (!shift && pressed(ImGuiKey_I)) md_wrap("*", "*");
-		else if (!shift && pressed(ImGuiKey_K)) md_link();
-		else if (!shift && pressed(ImGuiKey_N)) new_file();
-		else if (pressed(ImGuiKey_O)) { std::string p; if (shift) { if (dialog::pick_folder_dialog("", p)) open_folder_path(p); } else if (dialog::open_file_dialog("", p, "Texte / Markdown", "*.md;*.markdown;*.txt")) open_file_path(p); }
-		else if (pressed(ImGuiKey_S)) save();
-		else if (pressed(ImGuiKey_G)) { _open_goto = true; _goto_value = 1; }
-		else if (pressed(ImGuiKey_F)) { _show_find = true; _find_focus = true; _find_all_chapters = shift; }
-		else if (pressed(ImGuiKey_L)) toggle(_s.show_log);
-		else if (pressed(ImGuiKey_H)) { if (Doc* d = current_doc()) { _snapshots = history_list(d->dst_path); _snapshot_selected = -1; _show_history = true; } }
-		else if (pressed(ImGuiKey_R)) set_reading(!reading());
-		else if (pressed(ImGuiKey_T)) toggle(_s.dark);
-		else if (pressed(ImGuiKey_DownArrow) && !shift) move_paragraph(1);
-		else if (pressed(ImGuiKey_UpArrow) && !shift) move_paragraph(-1);
-		else if (pressed(ImGuiKey_Equal) || pressed(ImGuiKey_KeypadAdd) || pressed(ImGuiKey_RightBracket)) { _s.font_size = std::min(40.0f, _s.font_size + 1.0f); _s.save(); }
+		if (pressed(ImGuiKey_Equal) || pressed(ImGuiKey_KeypadAdd) || pressed(ImGuiKey_RightBracket)) { _s.font_size = std::min(40.0f, _s.font_size + 1.0f); _s.save(); }
 		else if (pressed(ImGuiKey_Minus) || pressed(ImGuiKey_KeypadSubtract) || pressed(ImGuiKey_6)) { _s.font_size = std::max(10.0f, _s.font_size - 1.0f); _s.save(); }
-		else if (pressed(ImGuiKey_Space) && shift) insert_text(typography::NBSP);
-			else if (pressed(ImGuiKey_U) && shift) _show_charmap = true;
-			else if (pressed(ImGuiKey_C) && shift) copy_plain();
 		if (io.MouseWheel != 0.0f)
 		{
 			_s.font_size = std::max(10.0f, std::min(40.0f, _s.font_size + (io.MouseWheel > 0 ? 1.0f : -1.0f)));
 			_s.save();
 		}
 	}
-	if (ctrl && alt && pressed(ImGuiKey_Space))
-		insert_text(typography::NNBSP);
-	if (!ctrl && alt && pressed(ImGuiKey_Z))
-		toggle(_s.wrap);
-	if (pressed(ImGuiKey_F3)) find_next(shift ? -1 : 1);
-	if (!ctrl && pressed(ImGuiKey_F7)) fix_typography(shift);
-	if (!ctrl && pressed(ImGuiKey_F8)) jump_diff(shift ? -1 : 1);
-	if (pressed(ImGuiKey_F9)) toggle(_s.show_tree);
 }
 
 //-----------------------------------------------------------------------------
@@ -281,11 +288,11 @@ void App::draw_menu()
 	std::string path;
 	if (ImGui::BeginMenu(TR("MENU_FILE")))
 	{
-		if (ImGui::MenuItem(TR("MENU_NEW"), "Ctrl+N"))
+		if (ImGui::MenuItem(TR("MENU_NEW"), shortcuts::Text(shortcuts::SC_NEW)))
 			new_file();
-		if (ImGui::MenuItem(TR("MENU_OPEN_FILE"), "Ctrl+O") && dialog::open_file_dialog("", path, "Texte / Markdown", "*.md;*.markdown;*.txt"))
+		if (ImGui::MenuItem(TR("MENU_OPEN_FILE"), shortcuts::Text(shortcuts::SC_OPEN_FILE)) && dialog::open_file_dialog("", path, "Texte / Markdown", "*.md;*.markdown;*.txt"))
 			open_file_path(path);
-		if (ImGui::MenuItem(TR("MENU_OPEN_FOLDER"), "Ctrl+Shift+O") && dialog::pick_folder_dialog("", path))
+		if (ImGui::MenuItem(TR("MENU_OPEN_FOLDER"), shortcuts::Text(shortcuts::SC_OPEN_FOLDER)) && dialog::pick_folder_dialog("", path))
 			open_folder_path(path);
 		if (ImGui::BeginMenu(TR("MENU_RECENT"), !_s.recents.empty()))
 		{
@@ -311,7 +318,7 @@ void App::draw_menu()
 			ImGui::EndMenu();
 		}
 		ImGui::Separator();
-		if (ImGui::MenuItem(TR("MENU_SAVE"), "Ctrl+S", false, _has_project))
+		if (ImGui::MenuItem(TR("MENU_SAVE"), shortcuts::Text(shortcuts::SC_SAVE), false, _has_project))
 			save();
 		if (ImGui::MenuItem(TR("MENU_VERSIONS"), nullptr, _show_vcs, _has_project))
 			_show_vcs = !_show_vcs;
@@ -362,27 +369,30 @@ void App::draw_menu()
 			if (ImGui::MenuItem(TR("MENU_CUT"), "Ctrl+X", false, writable && selected)) ImGuiProse::Cut(ed);
 			if (ImGui::MenuItem(TR("MENU_COPY"), "Ctrl+C", false, selected)) ImGuiProse::Copy(ed);
 			if (ImGui::MenuItem(TR("MENU_PASTE"), "Ctrl+V", false, writable)) ImGuiProse::Paste(ed);
-			if (ImGui::MenuItem(TR("MENU_COPY_PLAIN"), "Ctrl+Shift+C", false, selected)) copy_plain();
+			if (ImGui::MenuItem(TR("MENU_COPY_PLAIN"), shortcuts::Text(shortcuts::SC_COPY_PLAIN), false, selected)) copy_plain();
 		}
 		ImGui::Separator();
-		if (ImGui::MenuItem(TR("MENU_FIND"), "Ctrl+F")) { _show_find = true; _find_focus = true; }
-		if (ImGui::MenuItem(TR("MENU_FIND_NEXT"), "F3")) find_next(1);
-		if (ImGui::MenuItem(TR("MENU_FIND_ALL"), "Ctrl+Shift+F")) { _show_find = true; _find_focus = true; _find_all_chapters = true; }
-		if (ImGui::MenuItem(TR("MENU_GOTO"), "Ctrl+G")) { _open_goto = true; _goto_value = 1; }
-		if (ImGui::MenuItem(TR("MENU_NEXT_PARAGRAPH"), "Ctrl+Down")) move_paragraph(1);
-		if (ImGui::MenuItem(TR("MENU_PREV_PARAGRAPH"), "Ctrl+Up")) move_paragraph(-1);
-		if (ImGui::MenuItem(TR("MENU_NEXT_DIFF"), "F8")) jump_diff(1);
-		if (ImGui::MenuItem(TR("MENU_PREV_DIFF"), "Shift+F8")) jump_diff(-1);
+		if (ImGui::MenuItem(TR("MENU_FIND"), shortcuts::Text(shortcuts::SC_FIND))) { _show_find = true; _find_focus = true; }
+		if (ImGui::MenuItem(TR("MENU_FIND_NEXT"), shortcuts::Text(shortcuts::SC_FIND_NEXT))) find_next(1);
+		if (ImGui::MenuItem(TR("MENU_FIND_ALL"), shortcuts::Text(shortcuts::SC_FIND_ALL))) { _show_find = true; _find_focus = true; _find_all_chapters = true; }
+		if (ImGui::MenuItem(TR("MENU_GOTO"), shortcuts::Text(shortcuts::SC_GOTO))) { _open_goto = true; _goto_value = 1; }
+		if (ImGui::MenuItem(TR("MENU_NEXT_PARAGRAPH"), shortcuts::Text(shortcuts::SC_NEXT_PARA))) move_paragraph(1);
+		if (ImGui::MenuItem(TR("MENU_PREV_PARAGRAPH"), shortcuts::Text(shortcuts::SC_PREV_PARA))) move_paragraph(-1);
+		if (ImGui::MenuItem(TR("MENU_NEXT_DIFF"), shortcuts::Text(shortcuts::SC_NEXT_DIFF))) jump_diff(1);
+		if (ImGui::MenuItem(TR("MENU_PREV_DIFF"), shortcuts::Text(shortcuts::SC_PREV_DIFF))) jump_diff(-1);
 		ImGui::Separator();
-		if (ImGui::MenuItem(TR("MENU_CHARMAP"), "Ctrl+Shift+U")) _show_charmap = true;
-		if (ImGui::MenuItem(TR("MENU_PIN_HERE"), "Ctrl+Alt+A", false, _has_project)) pin_here();
+		if (ImGui::MenuItem(TR("MENU_CHARMAP"), shortcuts::Text(shortcuts::SC_CHARMAP))) _show_charmap = true;
+		if (ImGui::MenuItem(TR("MENU_PIN_HERE"), shortcuts::Text(shortcuts::SC_PIN), false, _has_project)) pin_here();
 		if (ImGui::MenuItem(TR("MENU_PIN_CLEAR"), nullptr, false, _has_project)) clear_pins();
-		if (ImGui::MenuItem(TR("MENU_NOTE_HERE"), "Ctrl+Alt+N", false, _has_project)) add_note_here();
-		if (ImGui::MenuItem(TR("MENU_NOTES"), nullptr, _show_notes, _has_project)) _show_notes = !_show_notes;
+		if (ImGui::MenuItem(TR("MENU_MARK"), shortcuts::Text(shortcuts::SC_MARK), false, _has_project)) toggle_mark(ImGuiProse::GetParagraphOfLine(_dst.editor, ImGuiProse::GetCaret(_dst.editor).Line));
+		if (ImGui::MenuItem(TR("MENU_PREV_MARK"), shortcuts::Text(shortcuts::SC_PREV_MARK), false, _has_project)) jump_mark(-1);
+		if (ImGui::MenuItem(TR("MENU_NEXT_MARK"), shortcuts::Text(shortcuts::SC_NEXT_MARK), false, _has_project)) jump_mark(1);
+		if (ImGui::MenuItem(TR("MENU_NOTE_HERE"), shortcuts::Text(shortcuts::SC_NOTE), false, _has_project)) add_note_here();
+		if (ImGui::MenuItem(TR("MENU_NOTES"), shortcuts::Text(shortcuts::SC_NOTES), _show_notes, _has_project)) _show_notes = !_show_notes;
 		if (ImGui::BeginMenu(TR("MENU_FORMAT"), format_editor() != nullptr))
 		{
-			if (ImGui::MenuItem(TR("FMT_BOLD"), "Ctrl+B")) md_wrap("**", "**");
-			if (ImGui::MenuItem(TR("FMT_ITALIC"), "Ctrl+I")) md_wrap("*", "*");
+			if (ImGui::MenuItem(TR("FMT_BOLD"), shortcuts::Text(shortcuts::SC_BOLD))) md_wrap("**", "**");
+			if (ImGui::MenuItem(TR("FMT_ITALIC"), shortcuts::Text(shortcuts::SC_ITALIC))) md_wrap("*", "*");
 			if (ImGui::MenuItem(TR("FMT_STRIKE"))) md_wrap("~~", "~~");
 			if (ImGui::MenuItem(TR("FMT_CODE"))) md_wrap("`", "`");
 			ImGui::Separator();
@@ -395,13 +405,13 @@ void App::draw_menu()
 			if (ImGui::MenuItem(TR("FMT_TASK"))) md_lines(5, 0);
 			if (ImGui::MenuItem(TR("FMT_QUOTE"))) md_lines(4, 0);
 			ImGui::Separator();
-			if (ImGui::MenuItem(TR("FMT_LINK"), "Ctrl+K")) md_link();
+			if (ImGui::MenuItem(TR("FMT_LINK"), shortcuts::Text(shortcuts::SC_LINK))) md_link();
 			if (ImGui::MenuItem(TR("FMT_CODEBLOCK"))) md_code_block();
 			if (ImGui::MenuItem(TR("FMT_RULE"))) md_rule();
 			ImGui::EndMenu();
 		}
-		if (ImGui::MenuItem(TR("MENU_INSERT_NBSP"), "Ctrl+Shift+Space")) insert_text(typography::NBSP);
-		if (ImGui::MenuItem(TR("MENU_INSERT_NNBSP"), "Ctrl+Alt+Space")) insert_text(typography::NNBSP);
+		if (ImGui::MenuItem(TR("MENU_INSERT_NBSP"), shortcuts::Text(shortcuts::SC_NBSP))) insert_text(typography::NBSP);
+		if (ImGui::MenuItem(TR("MENU_INSERT_NNBSP"), shortcuts::Text(shortcuts::SC_NNBSP))) insert_text(typography::NNBSP);
 		if (ImGui::MenuItem(TR("MENU_INSERT_QUOTES")))
 		{
 			ImGuiProsePos a, b;
@@ -419,7 +429,7 @@ void App::draw_menu()
 	if (ImGui::BeginMenu(TR("MENU_VIEW")))
 	{
 		if (ImGui::MenuItem(TR("MENU_FORMAT_BAR"), nullptr, _s.format_bar)) toggle(_s.format_bar);
-		if (ImGui::MenuItem(TR("MENU_WORD_WRAP"), "Alt+Z", _s.wrap)) toggle(_s.wrap);
+		if (ImGui::MenuItem(TR("MENU_WORD_WRAP"), shortcuts::Text(shortcuts::SC_WRAP), _s.wrap)) toggle(_s.wrap);
 		if (ImGui::MenuItem(TR("MENU_LINE_NUMBERS"), nullptr, _s.line_numbers)) toggle(_s.line_numbers);
 		if (ImGui::MenuItem(TR("MENU_PARAGRAPH_NUMBERS"), nullptr, _s.paragraph_numbers)) toggle(_s.paragraph_numbers);
 		if (ImGui::MenuItem(TR("MENU_MARK_DIFF"), nullptr, _s.show_diff)) { toggle(_s.show_diff); _diff_due = ImGui::GetTime(); }
@@ -428,13 +438,13 @@ void App::draw_menu()
 		if (ImGui::MenuItem(TR("MENU_SHOW_NBSP"), nullptr, _s.show_nbsp)) toggle(_s.show_nbsp);
 		if (ImGui::MenuItem(TR("MENU_SHOW_INVISIBLE"), nullptr, _s.show_invisible)) toggle(_s.show_invisible);
 		ImGui::Separator();
-		if (ImGui::MenuItem(TR("MENU_PROJECT_TREE"), "F9", _s.show_tree)) toggle(_s.show_tree);
-		if (ImGui::MenuItem(TR("MENU_READING_MODE"), "Ctrl+R", reading())) set_reading(!reading());
+		if (ImGui::MenuItem(TR("MENU_PROJECT_TREE"), shortcuts::Text(shortcuts::SC_TREE), _s.show_tree)) toggle(_s.show_tree);
+		if (ImGui::MenuItem(TR("MENU_READING_MODE"), shortcuts::Text(shortcuts::SC_READING), reading())) set_reading(!reading());
 		if (ImGui::MenuItem(TR("MENU_DEST_ONLY"), nullptr, _s.dest_only && !reading())) set_dest_only(!_s.dest_only);
-		if (ImGui::MenuItem(TR("MENU_LOG"), "Ctrl+L", _s.show_log)) toggle(_s.show_log);
+		if (ImGui::MenuItem(TR("MENU_LOG"), shortcuts::Text(shortcuts::SC_LOG), _s.show_log)) toggle(_s.show_log);
 		if (ImGui::MenuItem(TR("MENU_OPEN_LOG_FOLDER")))
 			dialog::open_folder(util::parent_path(Logger::path()));
-		if (ImGui::MenuItem(TR("MENU_DARK"), "Ctrl+T", _s.dark)) toggle(_s.dark);
+		if (ImGui::MenuItem(TR("MENU_DARK"), shortcuts::Text(shortcuts::SC_DARK), _s.dark)) toggle(_s.dark);
 		if (ImGui::MenuItem(TR("MENU_MONO_FONT"), nullptr, _s.mono_editor)) toggle(_s.mono_editor);
 		ImGui::Separator();
 		if (ImGui::BeginMenu(TR("MENU_HIGHLIGHT")))
@@ -479,7 +489,7 @@ void App::draw_menu()
 		if (ImGui::MenuItem(TR("MENU_NAMES"), nullptr, _show_names, _has_project)) _show_names = !_show_names;
 		if (ImGui::MenuItem(TR("MENU_TAG"), nullptr, false, _has_project))
 			ask_tag();
-		if (ImGui::MenuItem(TR("MENU_HISTORY"), "Ctrl+H", false, _has_project)) { _snapshots = history_list(current_doc()->dst_path); _snapshot_selected = -1; _show_history = true; }
+		if (ImGui::MenuItem(TR("MENU_HISTORY"), shortcuts::Text(shortcuts::SC_HISTORY), false, _has_project)) { _snapshots = history_list(current_doc()->dst_path); _snapshot_selected = -1; _show_history = true; }
 		if (ImGui::MenuItem(TR("MENU_SNAPSHOT"), nullptr, false, _has_project) && History::add(current_doc()->dst_path, editor_text(_dst.editor), "manual"))
 			status(TR("MSG_SNAPSHOT_ADDED"));
 		ImGui::Separator();
@@ -488,9 +498,9 @@ void App::draw_menu()
 			draw_project_languages();
 			ImGui::EndMenu();
 		}
-		if (ImGui::MenuItem(TR("MENU_GRAMMAR"), "Ctrl+F8", _s.grammar_check))
+		if (ImGui::MenuItem(TR("MENU_GRAMMAR"), shortcuts::Text(shortcuts::SC_GRAMMAR), _s.grammar_check))
 			toggle_grammar();
-		if (ImGui::MenuItem(TR("MENU_PROBLEMS"), "Ctrl+F9", _show_problems, _has_project))
+		if (ImGui::MenuItem(TR("MENU_PROBLEMS"), shortcuts::Text(shortcuts::SC_PROBLEMS), _show_problems, _has_project))
 			_show_problems = !_show_problems;
 		if (ImGui::MenuItem(TR("MENU_GRAMMAR_RESET"), nullptr, false, !_s.grammar_ignored.empty()))
 		{
@@ -498,11 +508,11 @@ void App::draw_menu()
 			_s.save();
 			rebuild_spans();
 		}
-		if (ImGui::MenuItem(TR("MENU_SPELL"), "Ctrl+F7", _s.spell_check && _spell.available()))
+		if (ImGui::MenuItem(TR("MENU_SPELL"), shortcuts::Text(shortcuts::SC_SPELL), _s.spell_check && _spell.available()))
 			toggle_spell();
 		if (ImGui::MenuItem(TR("MENU_AUTO_TYPO"), nullptr, _s.auto_typography)) toggle(_s.auto_typography);
-		if (ImGui::MenuItem(TR("MENU_TYPO_PARAGRAPH"), "F7", false, _has_project)) fix_typography(false);
-		if (ImGui::MenuItem(TR("MENU_TYPO_CHAPTER"), "Shift+F7", false, _has_project)) fix_typography(true);
+		if (ImGui::MenuItem(TR("MENU_TYPO_PARAGRAPH"), shortcuts::Text(shortcuts::SC_TYPO_PARA), false, _has_project)) fix_typography(false);
+		if (ImGui::MenuItem(TR("MENU_TYPO_CHAPTER"), shortcuts::Text(shortcuts::SC_TYPO_CHAPTER), false, _has_project)) fix_typography(true);
 		if (ImGui::MenuItem(TR("MENU_TYPO_SIMPLIFY_PARAGRAPH"), nullptr, false, _has_project)) fix_typography(false, true);
 		if (ImGui::MenuItem(TR("MENU_TYPO_SIMPLIFY_CHAPTER"), nullptr, false, _has_project)) fix_typography(true, true);
 		ImGui::Separator();
@@ -1329,6 +1339,9 @@ void App::draw_pane(Pane& pane, const char* id, float width, float height)
 	else
 	{
 		const bool changed = ImGuiProse::Render(pane.editor, id, pane.config, ImVec2(width, height - header_h));
+		if (!pane.is_source)
+			if (const int line = ImGuiProse::GetGutterClick(pane.editor))
+				toggle_mark(ImGuiProse::GetParagraphOfLine(pane.editor, line));
 		// Ctrl+click on a link of the Markdown text follows it (the click has just put the caret there)
 		if (_s.markdown && ImGui::GetIO().KeyCtrl && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsMouseHoveringRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()))
 		{
@@ -2314,6 +2327,70 @@ void App::draw_prefs_colors()
 	}
 }
 
+// Shortcuts tab: click on a shortcut, then type the new one (Escape cancels, Delete removes it)
+void App::draw_prefs_shortcuts()
+{
+	bool changed = false;
+	if (_capture_shortcut >= 0)
+	{
+		if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+			_capture_shortcut = -1;
+		else if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+		{
+			shortcuts::Set((shortcuts::Action)_capture_shortcut, 0);
+			changed = true;
+		}
+		else
+			for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_GamepadStart; k++)
+			{
+				const ImGuiKey key = (ImGuiKey)k;
+				if ((key >= ImGuiKey_LeftCtrl && key <= ImGuiKey_RightSuper) || !ImGui::IsKeyPressed(key, false))
+					continue;
+				// A key which writes text needs Ctrl or Alt
+				const ImGuiKeyChord mods = ImGui::GetIO().KeyMods;
+				if (!(mods & (ImGuiMod_Ctrl | ImGuiMod_Alt)) && !(key >= ImGuiKey_F1 && key <= ImGuiKey_F24))
+					continue;
+				shortcuts::Set((shortcuts::Action)_capture_shortcut, mods | key);
+				changed = true;
+				break;
+			}
+	}
+	if (changed)
+	{
+		_capture_shortcut = -1;
+		_s.shortcuts = shortcuts::Save();
+		_s.save();
+	}
+
+	ImGui::TextDisabled("%s", TR("PREF_SHORTCUT_HINT"));
+	if (ImGui::BeginTable("##shortcuts", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg, ImVec2(480.0f, 360.0f)))
+	{
+		ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableSetupColumn("##key", ImGuiTableColumnFlags_WidthFixed, 180.0f);
+		for (int i = 0; i < shortcuts::SC_COUNT; i++)
+		{
+			const shortcuts::Action a = (shortcuts::Action)i;
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn();
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(TR(shortcuts::Label(a)));
+			ImGui::TableNextColumn();
+			ImGui::PushID(i);
+			if (ImGui::Button(_capture_shortcut == i ? "..." : shortcuts::Text(a)[0] ? shortcuts::Text(a) : "-", ImVec2(-1.0f, 0.0f)))
+				_capture_shortcut = i;
+			ImGui::PopID();
+		}
+		ImGui::EndTable();
+	}
+	if (ImGui::Button(TR("PREF_SHORTCUT_RESET")))
+	{
+		shortcuts::Load("");
+		_s.shortcuts.clear();
+		_s.save();
+		_capture_shortcut = -1;
+	}
+}
+
 // Preferences window: fonts, sizes, typography, saving, display
 void App::draw_prefs()
 {
@@ -2326,6 +2403,7 @@ void App::draw_prefs()
 	if (!ImGui::BeginPopupModal(TR("DLG_PREFS_TITLE"), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 		return;
 
+	const bool captured = _capture_shortcut >= 0;		// Escape ends the capture, not the window
 	if (ImGui::BeginTabBar("##prefs_tabs"))
 	{
 	if (ImGui::BeginTabItem(TR("PREF_TAB_GENERAL")))
@@ -2449,6 +2527,13 @@ void App::draw_prefs()
 		ImGui::SetTooltip("%s", TR("PREF_REGISTER_HINT"));
 	ImGui::EndTabItem();
 	}
+	if (ImGui::BeginTabItem(TR("PREF_TAB_SHORTCUTS")))
+	{
+		draw_prefs_shortcuts();
+		ImGui::EndTabItem();
+	}
+	else
+		_capture_shortcut = -1;
 	if (ImGui::BeginTabItem(TR("PREF_TAB_COLORS")))
 	{
 		draw_prefs_colors();
@@ -2459,8 +2544,11 @@ void App::draw_prefs()
 	ImGui::Spacing();
 	ImGui::Separator();
 	center_buttons({ TR("BTN_CLOSE") });
-	if (ImGui::Button(TR("BTN_CLOSE")) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+	if (ImGui::Button(TR("BTN_CLOSE")) || (_capture_shortcut < 0 && !captured && ImGui::IsKeyPressed(ImGuiKey_Escape)))
+	{
+		_capture_shortcut = -1;
 		ImGui::CloseCurrentPopup();
+	}
 	ImGui::EndPopup();
 }
 //-----------------------------------------------------------------------------

@@ -18,6 +18,7 @@
 // Binote - Markdown buttons: bold, italic, headings, lists, quote, code, link, rule. Each action is one undoable replacement of the text.
 
 #include "ui/app.h"
+#include "ui/shortcuts.h"
 #include "common/i18n.h"
 #include "export/exporter.h"
 #include <algorithm>
@@ -441,9 +442,9 @@ bool App::draw_format_buttons()
 		}
 		return clicked;
 	};
-	if (button("B", "FMT_BOLD", "Ctrl+B")) md_wrap("**", "**");
+	if (button("B", "FMT_BOLD", shortcuts::Text(shortcuts::SC_BOLD))) md_wrap("**", "**");
 	ImGui::SameLine();
-	if (button("I", "FMT_ITALIC", "Ctrl+I")) md_wrap("*", "*");
+	if (button("I", "FMT_ITALIC", shortcuts::Text(shortcuts::SC_ITALIC))) md_wrap("*", "*");
 	ImGui::SameLine();
 	if (button("S", "FMT_STRIKE", "")) md_wrap("~~", "~~");
 	ImGui::SameLine();
@@ -477,7 +478,7 @@ bool App::draw_format_buttons()
 	ImGui::SameLine();
 	ImGui::TextDisabled("|");
 	ImGui::SameLine();
-	if (button("\xE2\x86\x97", "FMT_LINK", "Ctrl+K")) md_link();											// north east arrow
+	if (button("\xE2\x86\x97", "FMT_LINK", shortcuts::Text(shortcuts::SC_LINK))) md_link();											// north east arrow
 	ImGui::SameLine();
 	if (button("{ }", "FMT_CODEBLOCK", "")) md_code_block();
 	ImGui::SameLine();

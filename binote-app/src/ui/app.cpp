@@ -18,6 +18,7 @@
 // Binote - the application: documents, panes, dialogs
 
 #include "ui/app.h"
+#include "ui/shortcuts.h"
 #include <cstring>
 #include <functional>
 #include "project/search.h"
@@ -44,6 +45,7 @@ static const char* ACCENT_NAMES[] = { "Jaune", "Vert", "Bleu", "Rose", "Orange" 
 App::App(GLFWwindow* window) : _window(window)
 {
 	_s.load();
+	shortcuts::Load(_s.shortcuts);
 	i18n::load(_s.language);
 	_spell.load();
 	_applied_font_size = _s.font_size;
@@ -1107,6 +1109,13 @@ void App::rebuild_spans()
 			}
 		}
 		// Notes: the paragraphs which have one
+		if (!pane.is_source)
+		{
+			std::vector<int> marks;
+			for (const auto& np : _note_paras)
+				marks.push_back(ImGuiProse::GetLineOfParagraph(pane.editor, np.first));
+			ImGuiProse::SetGutterMarks(pane.editor, marks.data(), (int)marks.size());
+		}
 		if (!pane.is_source)
 			for (const auto& np : _note_paras)
 			{

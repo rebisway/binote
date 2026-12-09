@@ -234,6 +234,9 @@ namespace ImGuiProse
     IMGUI_PROSE_API void                ScrollToLine(ImGuiProseEditor* editor, int line, float ratio = 0.3f);       // Applied by the next Render
 
     // Decorations. The spans are copied.
+    // Marks in the margin (breakpoint style): a dot beside the given lines. GetGutterClick: line whose margin was clicked in the last Render, 0 if none.
+    IMGUI_PROSE_API void                SetGutterMarks(ImGuiProseEditor* editor, const int* lines, int count);
+    IMGUI_PROSE_API int                 GetGutterClick(ImGuiProseEditor* editor);
     IMGUI_PROSE_API void                SetSpans(ImGuiProseEditor* editor, const ImGuiProseSpan* spans, int count);
     IMGUI_PROSE_API bool                HasFocus(ImGuiProseEditor* editor);
     // Text position under a screen position (context menu, tooltips). False before the first Render.

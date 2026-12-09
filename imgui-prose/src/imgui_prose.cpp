@@ -136,6 +136,9 @@ struct ImGuiProseEditor
 
     // Decorations
     ImVector<ImGuiProseSpan>        Spans;
+    ImVector<int>                   Marks;              // Lines with a dot in the margin
+    bool                            UseMarks;
+    int                             GutterClick;
 
     // Interaction
     bool                            Focused;
@@ -187,6 +190,8 @@ struct ImGuiProseEditor
         BlinkStart = 0.0;
         PrevScrollY = ScrollMaxY = 0.0f;
         UserScrolled = false;
+        UseMarks = false;
+        GutterClick = 0;
         ProgrammaticFrames = 0;
         PendingAnchor = PendingFraction = false;
         PendingFractionValue = 0.0f;
@@ -1195,6 +1200,8 @@ bool ImGuiProse::Render(ImGuiProseEditor* ed, const char* str_id, const ImGuiPro
         gutter_w += (line_num_w = digit_w * ImMax(2, ImGuiProse_DigitCount(ed->Lines.Size)) + 10.0f);
     if (config.ShowParagraphNumbers)
         gutter_w += (para_num_w = digit_w * ImMax(2, ImGuiProse_DigitCount(ImMax(ed->ParaCount, 1))) + 10.0f);
+    const float mark_w = ed->UseMarks ? ImFloor(fs * 0.9f) : 0.0f;
+    gutter_w += mark_w;
     if (gutter_w > 0.0f)
         gutter_w += 6.0f;
     const float text_left = gutter_w + pad;
@@ -1214,7 +1221,18 @@ bool ImGuiProse::Render(ImGuiProseEditor* ed, const char* str_id, const ImGuiPro
     ImGuiIO& io = ImGui::GetIO();
     if (hovered)
         ImGui::SetMouseCursor(ImGuiMouseCursor_TextInput);
-    if (hovered && ImGui::IsMouseClicked(0))
+    ed->GutterClick = 0;
+    if (hovered && ed->UseMarks && io.MousePos.x < ImGui::GetWindowPos().x + gutter_w)
+    {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        if (ImGui::IsMouseClicked(0))
+        {
+            int line, col;
+            ImGuiProse_PosFromMouse(ed, ImGuiProse_Mouse(ed, origin, text_left, pad), font, fs, rh, &line, &col);
+            ed->GutterClick = line + 1;
+        }
+    }
+    else if (hovered && ImGui::IsMouseClicked(0))
     {
         ImGui::SetWindowFocus();
         ed->Focused = true;
@@ -1546,7 +1564,9 @@ bool ImGuiProse::Render(ImGuiProseEditor* ed, const char* str_id, const ImGuiPro
             if (y + rh < clip_min.y)
                 continue;
             char buf[16];
-            float x = wpos.x;
+            float x = wpos.x + mark_w;
+            if (mark_w > 0.0f && ed->Marks.contains(n + 1))
+                dl->AddCircleFilled(ImVec2(wpos.x + mark_w * 0.5f + 2.0f, y + fs * 0.5f), fs * 0.32f, IM_COL32(220, 60, 60, 255));
             if (config.ShowLineNumbers)
             {
                 snprintf(buf, sizeof(buf), "%d", n + 1);
@@ -1756,6 +1776,16 @@ void ImGuiProse::SetScrollAnchor(ImGuiProseEditor* ed, ImGuiProseScrollAnchor an
 
 float ImGuiProse::GetScrollY(ImGuiProseEditor* ed)                          { return ed->PrevScrollY; }
 void ImGuiProse::SetScrollY(ImGuiProseEditor* ed, float y)                   { ed->PendingY = ImMax(y, 0.0f); }
+
+void ImGuiProse::SetGutterMarks(ImGuiProseEditor* ed, const int* lines, int count)
+{
+    ed->UseMarks = true;
+    ed->Marks.resize(count);
+    for (int n = 0; n < count; n++)
+        ed->Marks[n] = lines[n];
+}
+
+int ImGuiProse::GetGutterClick(ImGuiProseEditor* ed)                         { return ed->GutterClick; }
 
 void ImGuiProse::SetScrollFraction(ImGuiProseEditor* ed, float fraction)
 {

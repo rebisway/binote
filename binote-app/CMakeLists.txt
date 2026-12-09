@@ -39,6 +39,7 @@ add_executable(binote
 	src/ui/app_export.cpp
 	src/export/exporter.cpp
 	src/ui/app_notes.cpp
+	src/ui/shortcuts.cpp
 	src/ui/app_names.cpp
 	src/ui/app_problems.cpp
 	src/ui/app_style_extra.cpp

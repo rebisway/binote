@@ -218,7 +218,7 @@ A **variant** of a language only holds what differs: `es_ar.py` (Argentine Spani
 
 ### History
 
-Each save keeps a version of the work, in `.src/history`, as the differences with the previous version (a whole text only from time to time), so that it stays small (**Tools > Add a version to the history** adds one by hand, and a preference saves one automatically every 90 seconds).
+Each save keeps a version of the work, in the single file `.src/binote.history` (versions and tags of every chapter; one file to put under version control, older `history/` and `tags/` folders are converted at the first opening), as the differences with the previous version (a whole text only from time to time), so that it stays small (**Tools > Add a version to the history** adds one by hand, and a preference saves one automatically every 90 seconds).
 
 **Tools > Change history** (Ctrl+H, or the last button of the toolbar) lists the versions, with the numbers of the paragraphs each one changed (`§ 5, 7-9`). A click shows the differences between the chosen version (red) and the current text (green); *Differences only* keeps only what differs. Each difference has a header with its paragraph numbers in the chosen version and in the current text (they differ when paragraphs were added, removed or joined).
 
@@ -241,7 +241,7 @@ A **tag** is a named version of one chapter (“reread”, “v1”), which does
 - **☰ > Use as the original** makes the tag shown the original of the chapter, after a confirmation. The original which goes away is kept in a tag (“first original”). Your work is not changed.
 - **☰ > Delete this tag** removes it.
 
-In the project tree, the last tag of a chapter is written beside its name, or shown as a small blue diamond when there is no room (the tooltip gives the name). The tags are kept in `.src/tags`.
+In the project tree, the last tag of a chapter is written beside its name, or shown as a small blue diamond when there is no room (the tooltip gives the name). The tags are kept in `.src/binote.history` too.
 
 ### Git and Subversion
 
@@ -417,7 +417,7 @@ A file or a folder given on the command line is opened at start (this is also wh
 | `binote.notes` | `.src` of the project | the notes |
 | `binote.align` | `.src` of the project | the alignments of paragraphs |
 | `settings.ini`, `goals.ini`, `dictionary.txt` | `%AppData%\Binote` | preferences, objectives, personal words |
-| `history/` | `.src` of the project | the versions of the chapters |
+| `binote.history` | `.src` of the project | the versions and tags of the chapters |
 | `binote.positions` | `.src` of the project | where each chapter was left |
 | `tags/` | `.src` of the project | the tagged versions of the chapters |
 | `scripts/`, `scripts.ini` | `%AppData%\Binote` | your scripts and the values of their parameters |

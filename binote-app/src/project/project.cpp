@@ -654,7 +654,7 @@ bool Project::delete_data(std::string& error)
 		if (e.is_regular_file() && (n == name || n.compare(0, name.size() + 1, name + ".") == 0))
 			fs::remove(e.path(), ec);
 	}
-	fs::remove_all(fs::u8path(History::folder_of(docs[0].dst_path)), ec);
+	History::forget(docs[0].dst_path);
 	fs::remove(fs::u8path(meta_dir), ec);			// only if it is empty now
 	return true;
 }
@@ -671,19 +671,12 @@ bool Project::export_data(const std::string& archive, std::string& error) const
 	const std::string name = docs.empty() ? std::string() : docs[0].rel;
 	const fs::path root = fs::u8path(meta_dir);
 	std::vector<exporter::ZipEntry> entries;
-	std::string history_prefix;
-	if (!is_folder)
-	{
-		std::string h = History::folder_of(docs[0].dst_path);
-		std::error_code e2;
-		history_prefix = fs::relative(fs::u8path(h), root, e2).generic_u8string() + "/";
-	}
 	for (const auto& e : fs::recursive_directory_iterator(root, ec))
 	{
 		if (!e.is_regular_file())
 			continue;
 		const std::string rel = fs::relative(e.path(), root, ec).generic_u8string();
-		if (!is_folder && !(rel == name || rel.compare(0, name.size() + 1, name + ".") == 0 || rel.compare(0, history_prefix.size(), history_prefix) == 0))
+		if (!is_folder && !(rel == name || rel.compare(0, name.size() + 1, name + ".") == 0 || rel == "binote.history"))
 			continue;
 		exporter::ZipEntry z;
 		z.name = rel;

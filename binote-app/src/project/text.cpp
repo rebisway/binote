@@ -709,6 +709,216 @@ namespace toc
 
 static std::string g_history_root, g_history_base;
 
+//-----------------------------------------------------------------------------
+// [SECTION] Store: the history and the tags of a project are kept in one file, <.src>/binote.history, so that a version control
+// system sees a single file which grows. A record is "<length>\t<name>\n<content>\n"; a length of -1 deletes the name; the last record
+// of a name wins. Names are relative to .src ("history/<hash>/<date>_save.txt", "tags/<hash>/<date>.tag"). Outside a project
+// (no root) the old folders of the data folder are used as they are.
+//-----------------------------------------------------------------------------
+namespace
+{
+	struct Store
+	{
+		std::string meta;							// the folder .src, generic slashes, no trailing slash
+		std::string file;
+		std::map<std::string, std::string> items;
+		long long known_size = -1;					// size of the file when it was last read or written
+		int dead = 0;								// records which no longer count (deleted, replaced)
+	};
+	Store g_store;
+
+	std::string generic(std::string p)
+	{
+		std::replace(p.begin(), p.end(), '\\', '/');
+		return p;
+	}
+
+	// Name of a path inside the store, or empty when the path is not in .src
+	std::string store_name(const std::string& path)
+	{
+		if (g_store.meta.empty())
+			return std::string();
+		const std::string g = generic(path);
+		if (g.size() > g_store.meta.size() + 1 && g.compare(0, g_store.meta.size(), g_store.meta) == 0 && g[g_store.meta.size()] == '/')
+			return g.substr(g_store.meta.size() + 1);
+		return std::string();
+	}
+
+	std::string file_name_of(const std::string& path)
+	{
+		const size_t cut = path.find_last_of("/\\");
+		return cut == std::string::npos ? path : path.substr(cut + 1);
+	}
+
+	long long file_size_of(const std::string& path)
+	{
+		std::error_code ec;
+		const auto n = fs::file_size(fs::u8path(path), ec);
+		return ec ? -1 : (long long)n;
+	}
+
+	void store_load()
+	{
+		g_store.items.clear();
+		g_store.dead = 0;
+		std::ifstream f(fs::u8path(g_store.file), std::ios::binary);
+		std::string line;
+		while (std::getline(f, line))
+		{
+			const size_t tab = line.find('\t');
+			if (tab == std::string::npos)
+				break;
+			const long long len = atoll(line.c_str());
+			const std::string name = line.substr(tab + 1);
+			if (len < 0)
+			{
+				g_store.dead += g_store.items.erase(name) ? 2 : 1;
+				continue;
+			}
+			std::string content((size_t)len, '\0');
+			f.read(&content[0], (std::streamsize)len);
+			if ((long long)f.gcount() != len || f.get() != '\n')
+				break;							// cut record: ignored
+			if (g_store.items.count(name))
+				g_store.dead++;
+			g_store.items[name] = content;
+		}
+		g_store.known_size = file_size_of(g_store.file);
+	}
+
+	// Rewrites the file with the live records only
+	void store_compact()
+	{
+		std::string all;
+		for (const auto& kv : g_store.items)
+			all += std::to_string(kv.second.size()) + "\t" + kv.first + "\n" + kv.second + "\n";
+		std::ofstream f(fs::u8path(g_store.file), std::ios::binary | std::ios::trunc);
+		f.write(all.data(), (std::streamsize)all.size());
+		f.close();
+		g_store.dead = 0;
+		g_store.known_size = file_size_of(g_store.file);
+	}
+
+	// The file changed outside (update from the repository): read it again
+	void store_sync()
+	{
+		if (g_store.meta.empty())
+			return;
+		if (file_size_of(g_store.file) != g_store.known_size)
+			store_load();
+	}
+
+	void store_put(const std::string& name, const std::string* content)
+	{
+		std::string rec;
+		if (content)
+		{
+			rec = std::to_string(content->size()) + "\t" + name + "\n" + *content + "\n";
+			if (g_store.items.count(name))
+				g_store.dead++;
+			g_store.items[name] = *content;
+		}
+		else
+		{
+			rec = "-1\t" + name + "\n";
+			g_store.dead += g_store.items.erase(name) ? 2 : 1;
+		}
+		std::ofstream f(fs::u8path(g_store.file), std::ios::binary | std::ios::app);
+		f.write(rec.data(), (std::streamsize)rec.size());
+		f.close();
+		g_store.known_size = file_size_of(g_store.file);
+		if (g_store.dead > 200 && g_store.dead > (int)g_store.items.size())
+			store_compact();
+	}
+
+	bool h_read(const std::string& path, std::string& out)
+	{
+		const std::string name = store_name(path);
+		if (name.empty())
+			return util::read_text(path, out);
+		store_sync();
+		const auto it = g_store.items.find(name);
+		if (it == g_store.items.end())
+			return false;
+		out = it->second;
+		return true;
+	}
+
+	bool h_write(const std::string& path, const std::string& content)
+	{
+		const std::string name = store_name(path);
+		if (name.empty())
+			return util::write_text(path, content);
+		store_sync();
+		store_put(name, &content);
+		return true;
+	}
+
+	void h_remove(const std::string& path)
+	{
+		const std::string name = store_name(path);
+		if (name.empty())
+		{
+			std::error_code ec;
+			fs::remove(fs::u8path(path), ec);
+		}
+		else
+		{
+			store_sync();
+			if (g_store.items.count(name))
+				store_put(name, nullptr);
+		}
+	}
+
+	struct HEntry { std::string name; long long size; };
+
+	// The files of a folder (not the sub-folders)
+	std::vector<HEntry> h_list(const std::string& dir)
+	{
+		std::vector<HEntry> all;
+		const std::string prefix = store_name(util::combine(dir, "x"));
+		if (prefix.empty())
+		{
+			std::error_code ec;
+			for (const auto& e : fs::directory_iterator(fs::u8path(dir), ec))
+				all.push_back({ e.path().filename().u8string(), e.is_regular_file(ec) ? (long long)e.file_size(ec) : 0 });
+			return all;
+		}
+		store_sync();
+		const std::string folder = prefix.substr(0, prefix.size() - 1);
+		for (auto it = g_store.items.lower_bound(folder); it != g_store.items.end() && it->first.compare(0, folder.size(), folder) == 0; ++it)
+			if (it->first.find('/', folder.size()) == std::string::npos)
+				all.push_back({ it->first.substr(folder.size()), (long long)it->second.size() });
+		return all;
+	}
+
+	// Takes the old folders (history/, tags/) of .src into the store, then deletes them
+	void store_migrate()
+	{
+		std::error_code ec;
+		bool any = false;
+		for (const char* sub : { "history", "tags" })
+		{
+			const fs::path dir = fs::u8path(g_store.meta) / sub;
+			if (!fs::is_directory(dir, ec))
+				continue;
+			for (const auto& e : fs::recursive_directory_iterator(dir, ec))
+				if (e.is_regular_file(ec))
+				{
+					std::ifstream f(e.path(), std::ios::binary);
+					std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+					const std::string name = generic(e.path().u8string()).substr(g_store.meta.size() + 1);
+					if (!g_store.items.count(name))
+						store_put(name, &content);
+				}
+			any = true;
+		}
+		if (any)
+			for (const char* sub : { "history", "tags" })
+				fs::remove_all(fs::u8path(g_store.meta) / sub, ec);
+	}
+}
+
 // The old place: <data>/history/<hash of the whole path>
 static std::string legacy_history_dir(const std::string& key)
 {
@@ -739,6 +949,32 @@ void History::set_root(const std::string& root, const std::string& base)
 {
 	g_history_root = root;
 	g_history_base = base;
+	g_store = Store();
+	if (root.empty())
+		return;
+	g_store.meta = generic(fs::u8path(root).parent_path().u8string());
+	g_store.file = util::combine(g_store.meta, "binote.history");
+	store_load();
+	store_migrate();
+}
+
+// Forgets all the versions and the tags of a document
+void History::forget(const std::string& key)
+{
+	const std::string hist = store_name(history_dir(key) + "/x"), tag = store_name(tags::folder_of(key) + "/x");
+	if (hist.empty())
+	{
+		std::error_code ec;
+		fs::remove_all(fs::u8path(history_dir(key)), ec);
+		return;
+	}
+	store_sync();
+	std::vector<std::string> names;
+	for (const auto& kv : g_store.items)
+		if (kv.first.compare(0, hist.size() - 1, hist, 0, hist.size() - 1) == 0 || kv.first.compare(0, tag.size() - 1, tag, 0, tag.size() - 1) == 0)
+			names.push_back(kv.first);
+	for (const std::string& n : names)
+		store_put(n, nullptr);
 }
 
 std::string History::folder_of(const std::string& key)
@@ -852,16 +1088,16 @@ bool History::add(const std::string& key, const std::string& text, const char* k
 	char name[64];
 	snprintf(name, sizeof(name), "%04d%02d%02d-%02d%02d%02d-%03d_%s", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec,
 		(int)(duration_cast<milliseconds>(now.time_since_epoch()).count() % 1000), kind);
-	util::write_text(util::combine(dir, "path.txt"), key);
+	h_write(util::combine(dir, "path.txt"), key);
 	std::string delta;
 	if (!all.empty() && deltas < KeyEvery - 1)
 		delta = make_delta(previous, text);
 	const bool as_delta = !all.empty() && deltas < KeyEvery - 1 && delta.size() < text.size() / 2;
-	if (!util::write_text(util::combine(dir, std::string(name) + (as_delta ? ".dlt" : ".txt")), as_delta ? delta : text))
+	if (!h_write(util::combine(dir, std::string(name) + (as_delta ? ".dlt" : ".txt")), as_delta ? delta : text))
 		return false;
 	// The changed paragraphs are kept beside the version, to show them in the list
 	if (!all.empty())
-		util::write_text(util::combine(dir, std::string(name) + ".para"), diff::changed_paragraphs(previous, text));
+		h_write(util::combine(dir, std::string(name) + ".para"), diff::changed_paragraphs(previous, text));
 	all = list(key);
 	for (size_t i = 300; i < all.size(); i++)
 		remove(all[i]);
@@ -872,21 +1108,20 @@ bool History::add(const std::string& key, const std::string& text, const char* k
 std::vector<History::Snapshot> History::list(const std::string& key)
 {
 	std::vector<Snapshot> all;
-	std::error_code ec;
 	const std::string dir = history_dir(key);
-	for (const auto& e : fs::directory_iterator(fs::u8path(dir), ec))
+	for (const HEntry& e : h_list(dir))
 	{
-		const std::string name = e.path().filename().u8string();
+		const std::string& name = e.name;
 		const size_t us = name.find('_');
 		if (us != 19 || name.size() < 24 || name == "path.txt" || is_side_file(name))
 			continue;
 		Snapshot s;
-		s.path = e.path().u8string();
-		s.size = (long long)e.file_size(ec);
+		s.path = util::combine(dir, name);
+		s.size = e.size;
 		if (is_delta(s.path))
 		{
 			std::string d;
-			util::read_text(s.path, d);
+			h_read(s.path, d);
 			if (d.size() > 1 && d[0] == '#')
 				s.size = atoll(d.c_str() + 1);
 		}
@@ -898,15 +1133,15 @@ std::vector<History::Snapshot> History::list(const std::string& key)
 			+ "  -  " + (kind_key ? std::string(TR(kind_key)) : kind) + "  -  " + std::to_string((s.size + 512) / 1024) + " " + TR("HISTORY_KB");
 		all.push_back(s);
 	}
-	std::sort(all.begin(), all.end(), [](const Snapshot& x, const Snapshot& y) { return fs::u8path(x.path).filename().u8string() > fs::u8path(y.path).filename().u8string(); });
+	std::sort(all.begin(), all.end(), [](const Snapshot& x, const Snapshot& y) { return file_name_of(x.path) > file_name_of(y.path); });
 	// The changed paragraphs of each version against the one before; computed once for the versions which do not have them yet
 	for (size_t i = 0; i + 1 < all.size(); i++)
 	{
 		const std::string cache = all[i].path.substr(0, all[i].path.size() - 4) + ".para";
-		if (!util::read_text(cache, all[i].paras))
+		if (!h_read(cache, all[i].paras))
 		{
 			all[i].paras = diff::changed_paragraphs(read(all[i + 1]), read(all[i]));
-			util::write_text(cache, all[i].paras);
+			h_write(cache, all[i].paras);
 		}
 		if (!all[i].paras.empty())
 			all[i].label += "  -  " + std::string(TR("HISTORY_PARAS")) + " " + all[i].paras;
@@ -918,18 +1153,16 @@ std::vector<History::Snapshot> History::list(const std::string& key)
 static std::vector<History::Snapshot> list_beside(const History::Snapshot& s)
 {
 	std::vector<History::Snapshot> all;
-	std::error_code ec;
-	const fs::path dir = fs::u8path(s.path).parent_path();
-	for (const auto& e : fs::directory_iterator(dir, ec))
+	const std::string dir = fs::u8path(s.path).parent_path().u8string();
+	for (const HEntry& e : h_list(dir))
 	{
-		const std::string name = e.path().filename().u8string();
-		if (name.find('_') != 19 || name.size() < 24 || name == "path.txt" || is_side_file(name))
+		if (e.name.find('_') != 19 || e.name.size() < 24 || e.name == "path.txt" || is_side_file(e.name))
 			continue;
 		History::Snapshot x;
-		x.path = e.path().u8string();
+		x.path = util::combine(dir, e.name);
 		all.push_back(x);
 	}
-	std::sort(all.begin(), all.end(), [](const History::Snapshot& x, const History::Snapshot& y) { return fs::u8path(x.path).filename().u8string() > fs::u8path(y.path).filename().u8string(); });
+	std::sort(all.begin(), all.end(), [](const History::Snapshot& x, const History::Snapshot& y) { return file_name_of(x.path) > file_name_of(y.path); });
 	return all;
 }
 
@@ -941,7 +1174,7 @@ std::string History::read(const Snapshot& s)
 	std::string t;
 	if (!is_delta(s.path))
 	{
-		util::read_text(s.path, t);
+		h_read(s.path, t);
 		return t;
 	}
 	const std::vector<Snapshot> all = list_beside(s);
@@ -953,11 +1186,11 @@ std::string History::read(const Snapshot& s)
 		base++;
 	if (base >= all.size())
 		return t;
-	util::read_text(all[base].path, t);
+	h_read(all[base].path, t);
 	for (size_t k = base; k-- > i;)
 	{
 		std::string d;
-		util::read_text(all[k].path, d);
+		h_read(all[k].path, d);
 		t = apply_delta(t, d);
 	}
 	return t;
@@ -973,20 +1206,16 @@ void History::remove(const Snapshot& s)
 		{
 			const std::string text = read(all[i - 1]);
 			const std::string full = all[i - 1].path.substr(0, all[i - 1].path.size() - 4) + ".txt";
-			if (util::write_text(full, text))
-			{
-				std::error_code ec;
-				fs::remove(fs::u8path(all[i - 1].path), ec);
-			}
+			if (h_write(full, text))
+				h_remove(all[i - 1].path);
 			break;
 		}
-	std::error_code ec;
 	for (size_t i = 1; i < all.size(); i++)
 		if (all[i].path == s.path)
-			fs::remove(fs::u8path(all[i - 1].path.substr(0, all[i - 1].path.size() - 4) + ".para"), ec);
-	fs::remove(fs::u8path(s.path), ec);
-	fs::remove(fs::u8path(s.path.substr(0, s.path.size() - 4) + ".par"), ec);
-	fs::remove(fs::u8path(s.path.substr(0, s.path.size() - 4) + ".para"), ec);
+			h_remove(all[i - 1].path.substr(0, all[i - 1].path.size() - 4) + ".para");
+	h_remove(s.path);
+	h_remove(s.path.substr(0, s.path.size() - 4) + ".par");
+	h_remove(s.path.substr(0, s.path.size() - 4) + ".para");
 }
 
 //-----------------------------------------------------------------------------
@@ -1001,20 +1230,23 @@ namespace tags
 		return (h.parent_path().parent_path() / "tags" / h.filename()).u8string();
 	}
 
+	std::string folder_of(const std::string& key) { return folder(key); }
+
 	std::vector<Tag> list(const std::string& key)
 	{
 		std::vector<Tag> all;
-		std::error_code ec;
-		for (const auto& e : fs::directory_iterator(fs::u8path(folder(key)), ec))
+		const std::string dir = folder(key);
+		for (const HEntry& e : h_list(dir))
 		{
-			const std::string file = e.path().filename().u8string();
-			if (file.size() < 19 || e.path().extension() != ".tag")
+			const std::string& file = e.name;
+			if (file.size() < 19 || file.compare(file.size() - 4, 4, ".tag") != 0)
 				continue;
 			Tag t;
-			t.path = e.path().u8string();
+			t.path = util::combine(dir, file);
 			t.automatic = file.find("-auto.tag") != std::string::npos;
-			std::ifstream f(e.path(), std::ios::binary);
-			std::getline(f, t.name);
+			std::string content;
+			h_read(t.path, content);
+			t.name = content.substr(0, content.find('\n'));
 			if (!t.name.empty() && t.name.back() == '\r')
 				t.name.pop_back();
 			t.date = file.substr(0, 4) + "-" + file.substr(4, 2) + "-" + file.substr(6, 2) + " " + file.substr(9, 2) + ":" + file.substr(11, 2);
@@ -1043,20 +1275,19 @@ namespace tags
 		char file[64];
 		snprintf(file, sizeof(file), "%04d%02d%02d-%02d%02d%02d-%03d%s.tag", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec,
 			(int)(duration_cast<milliseconds>(now.time_since_epoch()).count() % 1000), automatic ? "-auto" : "");
-		return util::write_text(util::combine(folder(key), file), name + "\n" + text);
+		return h_write(util::combine(folder(key), file), name + "\n" + text);
 	}
 
 	std::string read(const Tag& t)
 	{
 		std::string all;
-		util::read_text(t.path, all);
+		h_read(t.path, all);
 		const size_t eol = all.find('\n');
 		return eol == std::string::npos ? std::string() : all.substr(eol + 1);
 	}
 
 	void remove(const Tag& t)
 	{
-		std::error_code ec;
-		fs::remove(fs::u8path(t.path), ec);
+		h_remove(t.path);
 	}
 }

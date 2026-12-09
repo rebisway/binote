@@ -115,7 +115,7 @@ namespace toc
 }
 
 //-----------------------------------------------------------------------------
-// History of the versions of a file: <root>/<hash of the path>/<date>_<kind>.txt. The root is the folder .src/history of the project (set_root);
+// History of the versions of a file, kept in the file <.src>/binote.history (names "history/<hash of the path>/<date>_<kind>.txt"). The root is .src/history (set_root);
 // without a root, <data>/history (the old place).
 //-----------------------------------------------------------------------------
 class History
@@ -138,6 +138,7 @@ public:
 	static std::vector<Snapshot> list(const std::string& key);								// newest first
 	static std::string read(const Snapshot& s);
 	static void remove(const Snapshot& s);
+	static void forget(const std::string& key);												// all the versions and tags of a document
 };
 
 //-----------------------------------------------------------------------------
@@ -146,6 +147,7 @@ public:
 //-----------------------------------------------------------------------------
 namespace tags
 {
+	std::string folder_of(const std::string& key);					// the virtual folder of the tags of a document
 	struct Tag { std::string path; std::string name; std::string date; bool automatic = false; };	// date: "2026-11-29 16:55"; automatic: made by Binote to keep an original
 
 	std::vector<Tag> list(const std::string& key);								// oldest first

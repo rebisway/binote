@@ -70,6 +70,8 @@ namespace util
 	struct Settings
 	{
 		bool dark = true;
+		bool grey = false;							// with dark: the theme between light and dark (grey background)
+		int diff_colors = 0;						// colours of the differences: 0 default, 1 strong, 2 blue and orange, 3 discreet, 4 grey
 		bool wrap = true;
 		bool markdown = true;
 		bool line_numbers = true;

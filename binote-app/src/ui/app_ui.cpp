@@ -107,7 +107,7 @@ void App::frame()
 		_s.save();
 		python_notice();
 	}
-	if (!_theme_set || _applied_dark != _s.dark)
+	if (!_theme_set || _applied_dark != _s.dark || _applied_grey != _s.grey)
 	{
 		const bool first = !_theme_set;
 		apply_theme();
@@ -254,7 +254,7 @@ void App::handle_shortcuts()
 	if (Pressed(SC_WRAP)) toggle(_s.wrap);
 	if (Pressed(SC_READING)) set_reading(!reading());
 	if (Pressed(SC_LOG)) toggle(_s.show_log);
-	if (Pressed(SC_DARK)) toggle(_s.dark);
+	if (Pressed(SC_DARK)) set_theme((theme() + 1) % 3);
 	if (Pressed(SC_HISTORY))
 		if (Doc* d = current_doc()) { _snapshots = history_list(d->dst_path); _snapshot_selected = -1; _show_history = true; }
 	if (Pressed(SC_SPELL)) toggle_spell();
@@ -444,7 +444,13 @@ void App::draw_menu()
 		if (ImGui::MenuItem(TR("MENU_LOG"), shortcuts::Text(shortcuts::SC_LOG), _s.show_log)) toggle(_s.show_log);
 		if (ImGui::MenuItem(TR("MENU_OPEN_LOG_FOLDER")))
 			dialog::open_folder(util::parent_path(Logger::path()));
-		if (ImGui::MenuItem(TR("MENU_DARK"), shortcuts::Text(shortcuts::SC_DARK), _s.dark)) toggle(_s.dark);
+		if (ImGui::BeginMenu(TR("MENU_THEME")))
+		{
+			static const char* themes[] = { "THEME_LIGHT", "THEME_GREY", "THEME_DARK" };
+			for (int i = 0; i < 3; i++)
+				if (ImGui::MenuItem(TR(themes[i]), i == 1 ? shortcuts::Text(shortcuts::SC_DARK) : nullptr, theme() == i)) set_theme(i);
+			ImGui::EndMenu();
+		}
 		if (ImGui::MenuItem(TR("MENU_MONO_FONT"), nullptr, _s.mono_editor)) toggle(_s.mono_editor);
 		ImGui::Separator();
 		if (ImGui::BeginMenu(TR("MENU_HIGHLIGHT")))
@@ -452,6 +458,14 @@ void App::draw_menu()
 			static const char* modes[] = { "HIGHLIGHT_NONE", "HIGHLIGHT_BACKGROUND", "HIGHLIGHT_TEXT", "HIGHLIGHT_BOTH" };
 			for (int i = 0; i < 4; i++)
 				if (ImGui::MenuItem(TR(modes[i]), nullptr, _s.highlight_mode == i)) { _s.highlight_mode = i; _s.save(); }
+			ImGui::EndMenu();
+		}
+		if (ImGui::BeginMenu(TR("MENU_DIFF_COLORS")))
+		{
+			static const char* names[] = { "DIFF_COLORS_DEFAULT", "DIFF_COLORS_STRONG", "DIFF_COLORS_BLUE", "DIFF_COLORS_DISCREET", "DIFF_COLORS_GREY" };
+			static const int order[] = { 0, 4, 1, 2, 3 };		// the grey set comes between the default and the strong ones
+			for (int k = 0; k < 5; k++)
+				if (ImGui::MenuItem(TR(names[order[k]]), nullptr, _s.diff_colors == order[k])) { _s.diff_colors = order[k]; _s.save(); rebuild_spans(); }
 			ImGui::EndMenu();
 		}
 		if (ImGui::BeginMenu(TR("MENU_HIGHLIGHT_COLOR")))
@@ -691,7 +705,38 @@ void App::draw_toolbar()
 	ImGui::SameLine();
 	if (icon_toggle("\xC2\xB6", &_s.paragraph_numbers, TR("BTN_PARAGRAPH_NUMBERS"))) _s.save();
 	ImGui::SameLine();
-	if (icon_toggle("\xE2\x89\xA0", &_s.show_diff, TR("BTN_DIFF"))) { _s.save(); _diff_due = ImGui::GetTime(); }								// not equal
+	{
+		// A click goes through the modes (off, then each set of colours) and loops; a right click chooses one
+		static const char* names[] = { "DIFF_COLORS_DEFAULT", "DIFF_COLORS_STRONG", "DIFF_COLORS_BLUE", "DIFF_COLORS_DISCREET", "DIFF_COLORS_GREY" };
+		static const int order[] = { 0, 4, 1, 2, 3 };
+		int pos = 0;
+		for (int k = 0; k < 5; k++)
+			if (order[k] == _s.diff_colors)
+				pos = k;
+		const std::string tip = std::string(TR("BTN_DIFF")) + ": " + (_s.show_diff ? TR(names[_s.diff_colors]) : TR("DIFF_OFF"));
+		bool shown = _s.show_diff;
+		if (icon_toggle("\xE2\x89\xA0", &shown, tip.c_str()))
+		{
+			if (!_s.show_diff)
+			{
+				_s.show_diff = true;
+				_s.diff_colors = order[0];
+			}
+			else if (pos + 1 < 5)
+				_s.diff_colors = order[pos + 1];
+			else
+				_s.show_diff = false;
+			_s.save();
+			_diff_due = ImGui::GetTime();
+		}
+		if (ImGui::BeginPopupContextItem("##diff_modes"))
+		{
+			if (ImGui::MenuItem(TR("DIFF_OFF"), nullptr, !_s.show_diff)) { _s.show_diff = false; _s.save(); _diff_due = ImGui::GetTime(); }
+			for (int k = 0; k < 5; k++)
+				if (ImGui::MenuItem(TR(names[order[k]]), nullptr, _s.show_diff && _s.diff_colors == order[k])) { _s.show_diff = true; _s.diff_colors = order[k]; _s.save(); _diff_due = ImGui::GetTime(); }
+			ImGui::EndPopup();
+		}
+	}								// not equal
 	ImGui::SameLine();
 	if (icon_toggle("\xE2\x87\x85", &_s.sync_scroll, TR("BTN_SYNC"))) _s.save();															// arrows up/down
 	ImGui::SameLine();
@@ -722,7 +767,14 @@ void App::draw_toolbar()
 			ImGui::SetTooltip("%s", TR("BTN_VIEW"));
 	}
 	ImGui::SameLine();
-	if (icon_toggle("\xE2\x97\x90", &_s.dark, TR("BTN_DARK"))) _s.save();																	// half circle
+	{
+		// A click goes through light, grey and dark
+		static const char* themes[] = { "THEME_LIGHT", "THEME_GREY", "THEME_DARK" };
+		bool on = _s.dark;
+		const std::string tip = std::string(TR("BTN_DARK")) + ": " + TR(themes[theme()]);
+		if (icon_toggle("\xE2\x97\x90", &on, tip.c_str()))
+			set_theme((theme() + 1) % 3);
+	}																	// half circle
 	ImGui::SameLine();
 	ImGui::TextDisabled("|");
 	ImGui::SameLine();
@@ -828,10 +880,11 @@ void App::configure_pane(Pane& pane)
 	c.HighlightBackground = (_s.highlight_mode & 1) != 0;
 	c.HighlightText = (_s.highlight_mode & 2) != 0;
 	ImGuiProseColors& k = c.Colors;
-	k.Background = dark ? IM_COL32(30, 30, 30, 255) : IM_COL32(255, 255, 255, 255);
-	k.Text = dark ? IM_COL32(216, 216, 216, 255) : IM_COL32(31, 31, 31, 255);
+	const bool grey = dark && _s.grey;
+	k.Background = grey ? IM_COL32(88, 88, 88, 255) : dark ? IM_COL32(30, 30, 30, 255) : IM_COL32(255, 255, 255, 255);
+	k.Text = grey ? IM_COL32(238, 238, 238, 255) : dark ? IM_COL32(216, 216, 216, 255) : IM_COL32(31, 31, 31, 255);
 	k.Gutter = dark ? IM_COL32(255, 255, 255, 14) : IM_COL32(0, 0, 0, 14);
-	k.LineNumber = dark ? IM_COL32(133, 133, 133, 255) : IM_COL32(138, 138, 138, 255);
+	k.LineNumber = grey ? IM_COL32(175, 175, 175, 255) : dark ? IM_COL32(133, 133, 133, 255) : IM_COL32(138, 138, 138, 255);
 	k.ParagraphNumber = dark ? IM_COL32(201, 154, 60, 255) : IM_COL32(176, 106, 0, 255);
 	k.Selection = dark ? IM_COL32(58, 120, 200, 130) : IM_COL32(110, 170, 255, 120);
 	k.CurrentBackground = accent_color(_s, _s.accent, dark ? 2 : 0);

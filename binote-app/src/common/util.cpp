@@ -260,6 +260,8 @@ namespace util
 			const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
 			const bool b = value == "1";
 			if (key == "dark") dark = b;
+			else if (key == "grey") grey = b;
+			else if (key == "diff_colors") diff_colors = std::max(0, std::min(4, std::atoi(value.c_str())));
 			else if (key == "wrap") wrap = b;
 			else if (key == "markdown") markdown = b;
 			else if (key == "line_numbers") line_numbers = b;
@@ -341,7 +343,7 @@ namespace util
 	void Settings::save() const
 	{
 		std::ostringstream o;
-		o << "dark=" << dark << "\nwrap=" << wrap << "\nmarkdown=" << markdown << "\nline_numbers=" << line_numbers
+		o << "dark=" << dark << "\ngrey=" << grey << "\ndiff_colors=" << diff_colors << "\nwrap=" << wrap << "\nmarkdown=" << markdown << "\nline_numbers=" << line_numbers
 			<< "\nparagraph_numbers=" << paragraph_numbers << "\nshow_diff=" << show_diff << "\nsync_scroll=" << sync_scroll << "\nalign_paragraphs=" << align_paragraphs
 			<< "\nshow_tree=" << show_tree << "\nformat_bar=" << format_bar << "\nvcs_include_data=" << vcs_include_data << "\nshow_log=" << show_log << "\nreopen_last=" << reopen_last << "\npython_seen=" << python_seen << "\npython_never=" << python_never << "\nspell_check=" << spell_check << "\ngrammar_check=" << grammar_check << "\nshortcuts=" << shortcuts << "\ngrammar_ignored=" << grammar_ignored << "\nsystem_open_mode=" << system_open_mode << "\nquote_style=" << quote_style << "\nexport_format=" << export_format << "\nexport_author=" << export_author << "\nlog_height=" << log_height << "\nreading_mode=" << reading_mode << "\ndest_only=" << dest_only << "\nautosave_on_switch=" << autosave_on_switch << "\nauto_snapshot=" << auto_snapshot
 			<< "\nwelcome_pending=" << welcome_pending << "\ncheck_updates=" << check_updates << "\nshow_nbsp=" << show_nbsp << "\nshow_invisible=" << show_invisible << "\nauto_typography=" << auto_typography << "\nmono_editor=" << mono_editor

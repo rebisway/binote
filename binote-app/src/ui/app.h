@@ -147,7 +147,7 @@ private:
 	std::string _applied_fonts;
 	std::vector<util::FontFile> _font_files;
 	float _pref_ui = 0.0f, _pref_editor = 0.0f;
-	bool _applied_dark = true;
+	bool _applied_dark = true, _applied_grey = false;
 	bool _theme_set = false;
 
 	Pane _src, _dst;
@@ -341,6 +341,8 @@ private:
 	double _problems_due = -1.0;
 	bool _show_problems = false;
 	bool _show_excluded = false;					// window of the excluded files
+	void set_theme(int theme);				// 0 light, 1 grey (between the two), 2 dark
+	int theme() const						{ return !_s.dark ? 0 : (_s.grey ? 1 : 2); }
 	void toggle_spell();
 	void toggle_grammar();
 	void draw_project_languages();

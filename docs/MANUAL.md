@@ -66,7 +66,7 @@ From left to right (each button shows its name when the mouse stays on it):
 | Differences, Sync | colour the differences with the original; scroll both panes together |
 | Tree | show or hide the project tree (F2) |
 | View mode (combo box) | *Original*, *Work* or *Dual view* |
-| Dark | light or dark theme (Ctrl+T) |
+| Dark | light, grey or dark theme, at each click (Ctrl+T) |
 | Markdown buttons | bold, italic, headings, lists, quote, link, code (Markdown texts; on a second row when the window is narrow) |
 | Chapter (combo box) | the heading where the caret is; choose another one to go there |
 | Go to... | go to a line or a paragraph (Ctrl+G) |
@@ -79,7 +79,7 @@ From left to right (each button shows its name when the mouse stays on it):
 | --- | --- |
 | **File** | New file, Open a file, Open a folder, Recent files (and *Clear the list*), Save, Versions (Git / SVN), Export, Save as, Merge files, Reset the chapter from the original, Preferences, Project data, Quit |
 | **Edit** | Undo, Redo; Find, Next match, Find in all chapters, Go to line / paragraph, Next / Previous paragraph, Next / Previous difference; Character map, Align with a paragraph of the other pane, Remove the alignments of the file, Note on the paragraph, List of the notes, Markdown; Insert a no-break space, a narrow no-break space, guillemets « » |
-| **View** | Word wrap, Line numbers, Paragraph numbers, Mark the differences, Synchronize original / work, Align the paragraphs, Show no-break spaces, Show invisible characters; Markdown bar, Project tree, Reading: original only, Work only, Log, Open the log folder, Dark theme, Monospaced font in the editors; Current paragraph highlight, Highlight color, Language, Zoom in, Zoom out |
+| **View** | Word wrap, Line numbers, Paragraph numbers, Mark the differences, Synchronize original / work, Align the paragraphs, Show no-break spaces, Show invisible characters; Markdown bar, Project tree, Reading: original only, Work only, Log, Open the log folder, Theme (light, grey, dark), Monospaced font in the editors; Colours of the differences, Current paragraph highlight, Highlight color, Language, Zoom in, Zoom out |
 | **Tools** | Statistics, Style analysis, Generate the table of contents, Proper names of the project, Tag this chapter, Change history, Add a version to the history; Language of the project text, Grammar checker, List of the problems, Switch the ignored rules on again, Spell checker, Automatic typography while typing, Fix the typography of the paragraph / of the chapter; Save when changing chapter |
 | **Scripts** | the scripts by category, Edit the scripts, Refresh the list, Open the scripts folder |
 | **Help** | About Binote (the version, the licence, the components, the Python which was found) |
@@ -348,7 +348,7 @@ Formats: **PDF**, **Word** (.docx), **EPUB 3**, **HTML**, **Markdown** (one file
 - The *markers of the invisible characters*: one colour (with transparency) for each of the seven kinds of the colour key.
 - *Restore the default colours*.
 
-**View menu**: word wrap (Alt+Z), line and paragraph numbers, mark the differences, synchronized scrolling, the ghost lines of the aligned paragraphs, the markers of the spaces and of the invisible characters, the project tree (F2), the Original and Work views, the log (Ctrl+L) and its folder, the dark theme (Ctrl+T), a monospaced font in the editors, the highlight of the current paragraph (*None*, *Background*, *Text* or *Background + text*) and its colour, the language of the interface (English, French or Spanish), and the zoom (Ctrl++ and Ctrl+-).
+**View menu**: word wrap (Alt+Z), line and paragraph numbers, mark the differences, synchronized scrolling, the ghost lines of the aligned paragraphs, the markers of the spaces and of the invisible characters, the project tree (F2), the Original and Work views, the log (Ctrl+L) and its folder, the theme (light, grey between the two, or dark; Ctrl+T goes through them), a monospaced font in the editors, the colours of the differences (*Default*, *Grey background* for words on grey, *Strong* for words in solid colours, *Blue and orange* for colour blindness, *Discreet*). The **≠** button of the toolbar goes through them at each click (off, then each set, then off again); a right click on it chooses one directly, the highlight of the current paragraph (*None*, *Background*, *Text* or *Background + text*) and its colour, the language of the interface (English, French or Spanish), and the zoom (Ctrl++ and Ctrl+-).
 
 **Kind of text**: it follows the extension of the file, `.md` and `.markdown` for Markdown (headings, preview, Markdown buttons), `.txt` for plain text, and the status bar shows it (**MD** or **TXT**, left of the language). To read a text as Markdown, give it the extension `.md`.
 
@@ -387,7 +387,7 @@ The sample projects are in [`sample-cjk`](sample-cjk) (see [`sample-cjk/CREDITS.
 | Ctrl+F9 | List of the problems |
 | Ctrl+H | History |
 | Ctrl+R | Original view (reading) |
-| Ctrl+T | Dark theme |
+| Ctrl+T | Next theme (light, grey, dark) |
 | Ctrl+L | Log |
 | F2 | Project tree |
 | F9 | Mark the paragraph to be reworked (or click in the margin of the work) |

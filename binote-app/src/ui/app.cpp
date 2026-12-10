@@ -1077,8 +1077,30 @@ void App::apply_theme()
 	st.FramePadding = ImVec2(8.0f, 4.0f);
 	st.ItemSpacing = ImVec2(8.0f, 5.0f);
 	st.ScrollbarSize = 14.0f;
+	if (_s.dark && _s.grey)
+	{
+		// Between the two: the backgrounds of the interface are lifted to a grey
+		static const ImGuiCol backgrounds[] = { ImGuiCol_WindowBg, ImGuiCol_ChildBg, ImGuiCol_PopupBg, ImGuiCol_MenuBarBg, ImGuiCol_TitleBg, ImGuiCol_TitleBgActive, ImGuiCol_TitleBgCollapsed,
+			ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive, ImGuiCol_ScrollbarBg, ImGuiCol_TableHeaderBg, ImGuiCol_TableRowBgAlt };
+		for (ImGuiCol col : backgrounds)
+		{
+			ImVec4& c = st.Colors[col];
+			c.x = std::min(1.0f, c.x + 0.17f);
+			c.y = std::min(1.0f, c.y + 0.17f);
+			c.z = std::min(1.0f, c.z + 0.17f);
+		}
+	}
 	_applied_dark = _s.dark;
+	_applied_grey = _s.grey;
 	_theme_set = true;
+}
+
+// Light, grey (between the two) or dark
+void App::set_theme(int theme)
+{
+	_s.dark = theme != 0;
+	_s.grey = theme == 1;
+	_s.save();
 }
 
 // Rebuilds every decoration of the editors: differences with the source, spelling and grammar squiggles,
@@ -1087,11 +1109,25 @@ void App::rebuild_spans()
 {
 	locate_notes();
 	const bool dark = _s.dark;
-	const ImU32 changed = dark ? IM_COL32(110, 90, 25, 90) : IM_COL32(255, 235, 160, 150);
-	const ImU32 added = dark ? IM_COL32(30, 90, 50, 110) : IM_COL32(200, 240, 205, 170);
-	const ImU32 removed = dark ? IM_COL32(120, 40, 40, 110) : IM_COL32(250, 205, 205, 170);
-	const ImU32 word_added = dark ? IM_COL32(50, 140, 80, 150) : IM_COL32(140, 220, 155, 200);
-	const ImU32 word_removed = dark ? IM_COL32(170, 60, 60, 150) : IM_COL32(240, 150, 150, 200);
+	// Colours of the differences: paragraph changed, added, removed, then the words added and removed. Dark and light themes, by set
+	static const ImU32 sets[5][2][5] = {
+		{ { IM_COL32(110, 90, 25, 90), IM_COL32(30, 90, 50, 110), IM_COL32(120, 40, 40, 110), IM_COL32(50, 140, 80, 150), IM_COL32(170, 60, 60, 150) },
+		  { IM_COL32(255, 235, 160, 150), IM_COL32(200, 240, 205, 170), IM_COL32(250, 205, 205, 170), IM_COL32(140, 220, 155, 200), IM_COL32(240, 150, 150, 200) } },
+		// Strong: faint paragraphs, words in solid colours which keep the text readable
+		{ { IM_COL32(120, 100, 30, 45), IM_COL32(40, 120, 60, 45), IM_COL32(150, 50, 50, 45), IM_COL32(0, 105, 45, 255), IM_COL32(150, 30, 30, 255) },
+		  { IM_COL32(255, 240, 180, 110), IM_COL32(205, 242, 210, 110), IM_COL32(250, 210, 210, 110), IM_COL32(110, 205, 135, 255), IM_COL32(238, 120, 120, 255) } },
+		// Blue and orange, for the colour blind
+		{ { IM_COL32(110, 110, 110, 60), IM_COL32(40, 90, 170, 70), IM_COL32(190, 105, 20, 70), IM_COL32(30, 95, 190, 255), IM_COL32(190, 100, 10, 255) },
+		  { IM_COL32(215, 215, 215, 140), IM_COL32(190, 215, 250, 150), IM_COL32(252, 220, 180, 150), IM_COL32(110, 160, 245, 255), IM_COL32(245, 160, 70, 255) } },
+		// Discreet
+		{ { IM_COL32(110, 90, 25, 35), IM_COL32(30, 90, 50, 40), IM_COL32(120, 40, 40, 40), IM_COL32(50, 140, 80, 90), IM_COL32(170, 60, 60, 90) },
+		  { IM_COL32(255, 235, 160, 70), IM_COL32(200, 240, 205, 80), IM_COL32(250, 205, 205, 80), IM_COL32(140, 220, 155, 130), IM_COL32(240, 150, 150, 130) } },
+		// Grey: the words on a grey background, between the default and the strong colours
+		{ { IM_COL32(110, 100, 60, 65), IM_COL32(50, 100, 70, 70), IM_COL32(130, 60, 60, 70), IM_COL32(100, 100, 100, 200), IM_COL32(100, 100, 100, 200) },
+		  { IM_COL32(255, 238, 175, 130), IM_COL32(205, 238, 210, 140), IM_COL32(248, 210, 210, 140), IM_COL32(195, 195, 195, 220), IM_COL32(195, 195, 195, 220) } },
+	};
+	const ImU32* set = sets[std::max(0, std::min(4, _s.diff_colors))][dark ? 0 : 1];
+	const ImU32 changed = set[0], added = set[1], removed = set[2], word_added = set[3], word_removed = set[4];
 
 	auto build = [&](Pane& pane, const std::vector<diff::Mark>& marks, const std::vector<diff::Word>& words)
 	{
@@ -1256,7 +1292,7 @@ bool App::command(const std::vector<std::string>& a)
 	if (c == "untypo") { fix_typography(a.size() > 1 && a[1] == "all", true); return true; }
 	if (c == "typo") { fix_typography(a.size() > 1 && a[1] == "all"); return true; }
 	if (c == "toc") { generate_toc(); return true; }
-	if (c == "theme" && a.size() > 1) { _s.dark = a[1] == "dark"; return true; }
+	if (c == "theme" && a.size() > 1) { set_theme(a[1] == "dark" ? 2 : a[1] == "grey" ? 1 : 0); return true; }
 	if (c == "reading" && a.size() > 1) { set_reading(a[1] == "on"); return true; }
 	if (c == "savestate") { save_state(); return true; }
 	if (c == "font" && a.size() > 2) { (a[1] == "ui" ? _s.ui_font : a[1] == "mono" ? _s.mono_font : _s.editor_font) = a[2]; return true; }

@@ -1645,6 +1645,14 @@ std::vector<grammar::Issue> App::grammar_issues(const std::string& line)
 			}
 		else
 			issues = _grammar.check_paragraph(line);
+		if (python)
+		{
+			// The extra spaces are only looked for by the rules written in C++
+			for (const grammar::Issue& is : _grammar.check_paragraph(line))
+				if (is.rule == "any.spaces" && std::none_of(issues.begin(), issues.end(), [&](const grammar::Issue& o) { return is.start < o.end && o.start < is.end; }))
+					issues.push_back(is);
+			std::sort(issues.begin(), issues.end(), [](const grammar::Issue& x, const grammar::Issue& y) { return x.start < y.start; });
+		}
 		it = _grammar_cache.emplace(line, issues).first;
 	}
 	return it->second;

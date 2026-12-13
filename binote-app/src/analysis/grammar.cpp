@@ -790,7 +790,7 @@ namespace grammar
 	const std::vector<RuleInfo>& Engine::rules()
 	{
 		static const std::vector<RuleInfo> list = {
-			{ "any.repeat", "any", "repetition", 0.85f }, { "any.capital", "any", "punctuation", 0.7f },
+			{ "any.repeat", "any", "repetition", 0.85f }, { "any.capital", "any", "punctuation", 0.7f }, { "any.spaces", "any", "punctuation", 0.9f },
 			{ "fr.a", "fr", "spelling", 0.9f }, { "fr.ont", "fr", "spelling", 0.9f }, { "fr.sont", "fr", "spelling", 0.9f }, { "fr.participle", "fr", "conjugation", 0.8f },
 			{ "fr.infinitive", "fr", "conjugation", 0.7f }, { "fr.phrase", "fr", "expression", 0.85f },
 			{ "fr.det_number", "fr", "agreement", 0.8f }, { "fr.det_gender", "fr", "agreement", 0.75f }, { "fr.noun_adjective", "fr", "agreement", 0.75f }, { "fr.subject_verb", "fr", "agreement", 0.8f },

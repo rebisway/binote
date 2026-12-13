@@ -7,6 +7,8 @@
 #include "common/i18n.h"
 #include <algorithm>
 #include <filesystem>
+#include <chrono>
+#include <ctime>
 
 void App::load_tags()
 {
@@ -25,10 +27,26 @@ void App::show_last_tag()
 	for (int i = (int)_tags.size() - 1; i >= 0; i--)
 		if (!_tags[(size_t)i].automatic)
 		{
-			std::error_code ec_tag, ec_original;
-			const auto tagged = std::filesystem::last_write_time(std::filesystem::u8path(_tags[(size_t)i].path), ec_tag);
-			const auto changed = std::filesystem::last_write_time(std::filesystem::u8path(d->src_path), ec_original);
-			if (!ec_tag && (ec_original || changed <= tagged))
+			// The tags live in a store, not in files of their own: their date is in the name (YYYYMMDD-HHMMSS-mmm)
+			const std::string file = std::filesystem::u8path(_tags[(size_t)i].path).filename().u8string();
+			std::tm tm = {};
+			const bool ok = file.size() >= 15 && std::sscanf(file.c_str(), "%4d%2d%2d-%2d%2d%2d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) == 6;
+			bool after = false;			// the original was changed after the tag
+			if (ok)
+			{
+				tm.tm_year -= 1900;
+				tm.tm_mon -= 1;
+				tm.tm_isdst = -1;
+				const std::time_t tagged = std::mktime(&tm);
+				std::error_code ec;
+				const auto changed = std::filesystem::last_write_time(std::filesystem::u8path(d->src_path), ec);
+				if (!ec)
+				{
+					const auto sys = std::chrono::system_clock::now() + std::chrono::duration_cast<std::chrono::system_clock::duration>(changed - std::filesystem::file_time_type::clock::now());
+					after = std::chrono::system_clock::to_time_t(sys) > tagged + 1;
+				}
+			}
+			if (ok && !after)
 				show_tag(i);
 			return;
 		}

@@ -1,0 +1,6 @@
+[submodule "third/imgui-widgets"]
+	path = third/imgui-widgets
+	url = https://github.com/rebisway/imgui-widgets.git
+[submodule "third/grammar-engine"]
+	path = third/grammar-engine
+	url = https://github.com/rebisway/grammar-engine.git

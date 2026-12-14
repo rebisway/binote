@@ -7,9 +7,8 @@ Binote is a C++17 application built on Dear ImGui and GLFW (OpenGL 3.3). This do
 | Folder | Content |
 |---|---|
 | `binote-app/` | the application: `src/`, `dict/` (Hunspell dictionaries), `lexicon/` (the C++ grammar lexicon), `lang/` (interface languages), `scripts/` (delivered Python scripts), `fonts/`, `icons/`, `third/hunspell` |
-| `imgui-md/` | a Markdown component for Dear ImGui (MIT, depends on ImGui and md4c only) |
-| `imgui-prose/` | a prose editor component for Dear ImGui (word wrap, paragraphs, decorations; MIT) |
-| `grammar-engine/` | the grammar checker in Python, independent of Binote (see its own [README](../grammar-engine/README.md)) |
+| `third/imgui-widgets/` | submodule: `imgui-md`, a Markdown component for Dear ImGui (md4c), and `imgui-prose`, a prose editor component (word wrap, paragraphs, decorations); MIT |
+| `third/grammar-engine/` | submodule: the grammar checker in Python, independent of Binote (see its own [README](https://github.com/rebisway/grammar-engine)) |
 | `wpf-prototype/` | the first prototype (WPF), frozen: the reference specification |
 | `docs/` | manual, screenshots, sample project |
 
@@ -120,7 +119,7 @@ sequenceDiagram
 ```
 
 - **Scripts** (`scripts/` beside the executable, and `%AppData%\Binote\scripts`): a script is a Python class `Textscript`; the object `Textcore` (`scripts/lib/textcore.py`) gives it the selection, a paragraph, a section, a file or the project. The contract is in `binote-app/scripts/README_scripts.txt`.
-- **Grammar engine**: the build copies the package `grammar-engine/grammar_engine` to `grammar-engine/` beside the executable. The offsets the bridge returns are UTF-8 bytes, which the application indexes directly. When Python or the engine is missing, `analysis/grammar.*` is used. The reference of the engine is [../grammar-engine/docs/API.en.md](../grammar-engine/docs/API.en.md).
+- **Grammar engine**: the build copies the package `third/grammar-engine/grammar_engine` to `grammar-engine/` beside the executable. The offsets the bridge returns are UTF-8 bytes, which the application indexes directly. When Python or the engine is missing, `analysis/grammar.*` is used. The reference of the engine is [API.en.md](https://github.com/rebisway/grammar-engine/blob/main/docs/API.en.md).
 
 ## Cache and state
 

@@ -48,7 +48,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-Dear ImGui et ImGuiColorTextEdit sont dans `third/`, Hunspell dans `binote-app/third`. GLFW et les en-têtes de Python sont lus dans le dossier donné par `BINOTE_THIRD_DIR` (CMake) ou `ThirdPartyDir` (Visual Studio). **Python 3.12 ou plus récent est facultatif** : il est chargé la première fois qu'un script ou le correcteur grammatical sert. Le dossier `grammar-engine` est copié à côté de l'exécutable par la compilation. Binote fonctionne sous Windows et Linux. Tous les détails sont dans [docs/BUILD.md](docs/BUILD.md) (Windows) et [docs/BUILD-LINUX.md](docs/BUILD-LINUX.md) (Linux, paquet Debian), en anglais.
+Clonez le dépôt avec ses sous-modules (`git clone --recursive`) : [imgui-widgets](https://github.com/rebisway/imgui-widgets) (le rendu Markdown `imgui-md` et l'éditeur de texte `imgui-prose`) et [grammar-engine](https://github.com/rebisway/grammar-engine) arrivent dans `third/` ; si un sous-module manque, la compilation prend le dossier du même nom à côté de `binote`. Dear ImGui, ImGuiColorTextEdit, les en-têtes stb, GLFW et les en-têtes de Python (Windows) sont aussi dans `third/`, Hunspell dans `binote-app/third`. **Python 3.12 ou plus récent est facultatif** : il est chargé la première fois qu'un script ou le correcteur grammatical sert. Le dossier `grammar-engine` est copié à côté de l'exécutable par la compilation. Binote fonctionne sous Windows et Linux. Tous les détails sont dans [docs/BUILD.md](docs/BUILD.md) (Windows) et [docs/BUILD-LINUX.md](docs/BUILD-LINUX.md) (Linux, paquet Debian), en anglais.
 
 ## Documentation
 
@@ -62,7 +62,7 @@ La documentation est en anglais, sauf la référence de l'API du moteur grammati
 - [Langues de l'interface](docs/LANGUAGES.md) : le format des fichiers de langue, comment ajouter une langue
 - [Scripts](binote-app/scripts/README_scripts.txt) : le contrat d'un script
 - **Le moteur de typographie** : [README et format des profils](typography-engine/README.md)
-- **Le moteur grammatical** : [README](grammar-engine/README.md), [référence de l'API](grammar-engine/docs/API.fr.md) ([English](grammar-engine/docs/API.en.md)), [architecture](grammar-engine/docs/ARCHITECTURE.md), [écrire une langue](grammar-engine/docs/WRITING_A_LANGUAGE.md), [format du lexique](grammar-engine/docs/LEXICON.md), [fabriquer les lexiques](grammar-engine/docs/BUILDING_LEXICONS.md), [règles](grammar-engine/docs/RULES.md), [exemples d'interfaces en six langages](grammar-engine/examples/README.md)
+- **Le moteur grammatical** : [README](https://github.com/rebisway/grammar-engine/blob/main/README.md), [référence de l'API](https://github.com/rebisway/grammar-engine/blob/main/docs/API.fr.md) ([English](https://github.com/rebisway/grammar-engine/blob/main/docs/API.en.md)), [architecture](https://github.com/rebisway/grammar-engine/blob/main/docs/ARCHITECTURE.md), [écrire une langue](https://github.com/rebisway/grammar-engine/blob/main/docs/WRITING_A_LANGUAGE.md), [format du lexique](https://github.com/rebisway/grammar-engine/blob/main/docs/LEXICON.md), [fabriquer les lexiques](https://github.com/rebisway/grammar-engine/blob/main/docs/BUILDING_LEXICONS.md), [règles](https://github.com/rebisway/grammar-engine/blob/main/docs/RULES.md), [exemples d'interfaces en six langages](https://github.com/rebisway/grammar-engine/blob/main/examples/README.md)
 
 ## Organisation du dépôt
 
@@ -70,14 +70,11 @@ La documentation est en anglais, sauf la référence de l'API du moteur grammati
 | --- | --- |
 | `binote-app` | L'application (`src/ui`, `src/common`, `src/project`, `src/analysis`, `src/export`, `src/script`, `src/vcs`), dictionnaires, langues, scripts |
 | `typography-engine` | La typographie automatique (C++, MIT) : un profil par langue, à la frappe ou sur un texte. Indépendant de Binote |
-| `grammar-engine` | Le correcteur grammatical (Python, MIT) : règles par langue, étiqueteur, lexiques, exemples. Indépendant de Binote |
-| `imgui-md` | Composant Markdown pour Dear ImGui (MIT), indépendant |
-| `imgui-prose` | Composant d'édition de prose pour Dear ImGui (MIT), indépendant |
-| `third` | Dear ImGui et ImGuiColorTextEdit, avec leurs propres licences |
+| `third` | Sous-modules `imgui-widgets` (imgui-md, imgui-prose) et `grammar-engine` ; Dear ImGui, ImGuiColorTextEdit, stb, GLFW et les en-têtes de Python, avec leurs propres licences |
 | `docs` | Manuel, captures d'écran, projet d'exemple |
 
 ## Licences
 
-Binote est un logiciel libre sous **licence publique générale GNU Affero 3.0 ou ultérieure** (voir [LICENSE](LICENSE)). `imgui-md`, `imgui-prose` et `grammar-engine` sont sous licence MIT. Les composants tiers gardent leur licence : Dear ImGui, GLFW, md4c, stb, ImGuiColorTextEdit (MIT), Hunspell (MPL/GPL/LGPL), le lexique de Grammalecte (MPL 2.0), les polices DejaVu et Roboto, et les lexiques anglais et espagnol du moteur grammatical (issus de Wiktionnaire, CC BY-SA 4.0) ; les mentions sont dans [grammar-engine/THIRD_PARTY_LICENSES.md](grammar-engine/THIRD_PARTY_LICENSES.md).
+Binote est un logiciel libre sous **licence publique générale GNU Affero 3.0 ou ultérieure** (voir [LICENSE](LICENSE)). `imgui-widgets` (imgui-md, imgui-prose) et `grammar-engine` sont sous licence MIT. Les composants tiers gardent leur licence : Dear ImGui, GLFW, md4c, stb, ImGuiColorTextEdit (MIT), Hunspell (MPL/GPL/LGPL), le lexique de Grammalecte (MPL 2.0), les polices DejaVu et Roboto, et les lexiques anglais et espagnol du moteur grammatical (issus de Wiktionnaire, CC BY-SA 4.0) ; les mentions sont dans le [THIRD_PARTY_LICENSES.md](https://github.com/rebisway/grammar-engine/blob/main/THIRD_PARTY_LICENSES.md) de grammar-engine.
 
 © 2026 Thomas Gourgnier - [www.rebisway.com](https://www.rebisway.com)

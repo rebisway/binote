@@ -9,7 +9,6 @@
     <ProjectGuid>{B7E2C914-3A5D-4E68-9F10-4C8D2A6B1E03}</ProjectGuid>
     <RootNamespace>typography-engine</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ThirdPartyDir>$(SolutionDir)..\openpostpro\openpostpro</ThirdPartyDir>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Label="Configuration">

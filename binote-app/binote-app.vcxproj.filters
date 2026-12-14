@@ -40,24 +40,6 @@
     <Filter Include="third\hunspell">
       <UniqueIdentifier>{c54c2783-3476-544c-bbf8-3e25cac03211}</UniqueIdentifier>
     </Filter>
-    <Filter Include="grammar-engine">
-      <UniqueIdentifier>{c7a20493-5630-5685-bf69-9a1f249f1b5b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="grammar-engine\grammar_engine">
-      <UniqueIdentifier>{05c71c30-763a-5d5f-803f-7bb7a8dfdeb9}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="grammar-engine\grammar_engine\data">
-      <UniqueIdentifier>{b8535191-5c2b-571c-b1ba-430efe0575f9}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="grammar-engine\grammar_engine\langs">
-      <UniqueIdentifier>{5b2beb77-24dc-55d9-942a-7b2507a7cc12}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="grammar-engine\tests">
-      <UniqueIdentifier>{bc0eda11-16b9-5dbd-9a37-45c545a6f614}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="grammar-engine\tools">
-      <UniqueIdentifier>{5957f042-2237-53cb-b084-aea74616c71d}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="binote.rc">
@@ -282,68 +264,5 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\grammar-engine\README.md">
-      <Filter>grammar-engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\LICENSE">
-      <Filter>grammar-engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\__init__.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\__main__.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\bridge.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\core.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\lexicon.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\tagger.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\text.py">
-      <Filter>grammar-engine\grammar_engine</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\langs\__init__.py">
-      <Filter>grammar-engine\grammar_engine\langs</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\langs\en.py">
-      <Filter>grammar-engine\grammar_engine\langs</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\langs\es.py">
-      <Filter>grammar-engine\grammar_engine\langs</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\langs\es_ar.py">
-      <Filter>grammar-engine\grammar_engine\langs</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\langs\fr.py">
-      <Filter>grammar-engine\grammar_engine\langs</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\data\README_lexicon_en.txt">
-      <Filter>grammar-engine\grammar_engine\data</Filter>
-    </None>
-    <None Include="..\grammar-engine\grammar_engine\data\README_lexique_fr.txt">
-      <Filter>grammar-engine\grammar_engine\data</Filter>
-    </None>
-    <None Include="..\grammar-engine\tests\test_en.py">
-      <Filter>grammar-engine\tests</Filter>
-    </None>
-    <None Include="..\grammar-engine\tests\test_fr.py">
-      <Filter>grammar-engine\tests</Filter>
-    </None>
-    <None Include="..\grammar-engine\tools\build_lexicon.py">
-      <Filter>grammar-engine\tools</Filter>
-    </None>
-    <None Include="..\grammar-engine\tools\build_lexicon_en.py">
-      <Filter>grammar-engine\tools</Filter>
-    </None>
-    <None Include="..\grammar-engine\tools\show_tags.py">
-      <Filter>grammar-engine\tools</Filter>
-    </None>
   </ItemGroup>
 </Project>

@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <GLFW/glfw3.h>
+#include <imgui_app_render.h>
 #include "stb/stb_image.h"
 #include <imgui_internal.h>
 
@@ -132,7 +133,7 @@ std::string App::script_context()
 // The icon of the application as a texture (file of the icons folder beside the executable, or of the sources)
 static ImTextureID about_icon(ImVec2* size)
 {
-	static GLuint tex = 0;
+	static ImTextureID tex = 0;
 	static int w = 0, h = 0;
 	static bool tried = false;
 	if (!tried)
@@ -146,17 +147,13 @@ static ImTextureID about_icon(ImVec2* size)
 			unsigned char* data = util::exists(c) ? stbi_load(c.c_str(), &w, &h, &n, 4) : nullptr;
 			if (!data)
 				continue;
-			glGenTextures(1, &tex);
-			glBindTexture(GL_TEXTURE_2D, tex);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+			tex = imgui_app::render::create_texture(w, h, imgui_app::render::Format::RGBA, true, false, data);
 			stbi_image_free(data);
 			break;
 		}
 	}
 	*size = ImVec2((float)w, (float)h);
-	return (ImTextureID)(intptr_t)tex;
+	return tex;
 }
 
 // About box
@@ -195,7 +192,7 @@ void App::draw_about()
 	ImGui::TextDisabled("%s", TR("ABOUT_LICENSE"));
 	ImGui::Separator();
 	ImGui::TextUnformatted(TR("ABOUT_COMPONENTS"));
-	ImGui::TextDisabled("Dear ImGui (MIT), GLFW (zlib), md4c (MIT), imgui-md and imgui-prose (MIT), Hunspell (MPL/GPL/LGPL), Grammalecte lexicon (MPL 2.0), ImGuiColorTextEdit (MIT), stb (public domain)");
+	ImGui::TextDisabled("Dear ImGui (MIT), imgui-app (MIT), GLFW (zlib), Vulkan Headers, volk and VMA (MIT), md4c (MIT), imgui-md and imgui-prose (MIT), Hunspell (MPL/GPL/LGPL), Grammalecte lexicon (MPL 2.0), ImGuiColorTextEdit (MIT), stb (public domain)");
 	ImGui::TextDisabled("DejaVu fonts (free license), Roboto (Apache 2.0)");
 	const std::string python = pyscript::version();
 	if (python.empty())

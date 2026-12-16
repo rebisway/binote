@@ -40,7 +40,7 @@ A sample project (the first chapters of *Alice's Adventures in Wonderland* and a
 
 ## Build
 
-Binote is written in C++17 with [Dear ImGui](https://github.com/ocornut/imgui) and GLFW. It builds with Visual Studio (open `binote.sln`) or with CMake:
+Binote is written in C++20 with [Dear ImGui](https://github.com/ocornut/imgui) and imgui-app (GLFW, Vulkan or OpenGL). It builds with Visual Studio (open `binote.sln`) or with CMake:
 
 ```
 cd binote-app

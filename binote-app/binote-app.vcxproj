@@ -10,6 +10,11 @@
     <RootNamespace>binote</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <ThirdPartyDir>$(SolutionDir)..\openpostpro\openpostpro</ThirdPartyDir>
+    <!-- Window, graphics API (OpenGL or Vulkan), main loop, test driver, Dear ImGui and GLFW: imgui-app (third\imgui-app, else the sibling folder) -->
+    <ImGuiAppDir Condition="Exists('$(SolutionDir)third\imgui-app\README.md')">$(SolutionDir)third\imgui-app</ImGuiAppDir>
+    <ImGuiAppDir Condition="'$(ImGuiAppDir)'==''">$(SolutionDir)..\imgui-app</ImGuiAppDir>
+    <ImGuiDir>$(ImGuiAppDir)\third\imgui</ImGuiDir>
+    <GlfwDir>$(ImGuiAppDir)\third\glfw</GlfwDir>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Label="Configuration">
@@ -27,18 +32,18 @@
   </PropertyGroup>  <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
-      <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third\hunspell;$(SolutionDir)third\imgui-1.92.1;$(SolutionDir)third\imgui-1.92.1\backends;$(ThirdPartyDir)\src\third;$(ThirdPartyDir)\src\third\python\313;$(SolutionDir)third\ImGuiColorTextEdit;$(SolutionDir)imgui-md\include;$(SolutionDir)imgui-prose\include;$(SolutionDir)typography-engine\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;NOMINMAX;HUNSPELL_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third\hunspell;$(ImGuiAppDir)\include;$(ImGuiAppDir)\src;$(ImGuiAppDir)\third;$(ImGuiAppDir)\third\vulkan\include;$(ImGuiAppDir)\third\volk;$(ImGuiAppDir)\third\vma;$(ImGuiDir);$(ImGuiDir)\backends;$(GlfwDir)\include;$(ThirdPartyDir)\src\third;$(ThirdPartyDir)\src\third\python\313;$(SolutionDir)third\ImGuiColorTextEdit;$(SolutionDir)imgui-md\include;$(SolutionDir)imgui-prose\include;$(SolutionDir)typography-engine\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;NOMINMAX;GLFW_INCLUDE_NONE;IMGUI_APP_HAS_VULKAN;IMGUI_IMPL_VULKAN_USE_VOLK;HUNSPELL_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <DisableSpecificWarnings>4244;4267;4996;4305</DisableSpecificWarnings>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/utf-8 /Zc:char8_t- %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'"><ClCompile><Optimization>Disabled</Optimization><PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile></ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'"><ClCompile><Optimization>MaxSpeed</Optimization><FunctionLevelLinking>true</FunctionLevelLinking><IntrinsicFunctions>true</IntrinsicFunctions><PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile></ItemDefinitionGroup>  <ItemDefinitionGroup>
     <Link>
-      <AdditionalDependencies>$(ThirdPartyDir)\lib\glfw\glfw3.lib;$(ThirdPartyDir)\lib\python\python3.lib;delayimp.lib;opengl32.lib;gdi32.lib;shell32.lib;user32.lib;ole32.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(GlfwDir)\lib-vc-x64\glfw3.lib;$(ThirdPartyDir)\lib\python\python3.lib;delayimp.lib;opengl32.lib;gdi32.lib;shell32.lib;user32.lib;ole32.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <DelayLoadDLLs>python3.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
@@ -60,8 +65,7 @@ xcopy /E /I /Y /Q "$(SolutionDir)typography-engine\profiles" "$(OutDir)typograph
   <ItemGroup>
     <ResourceCompile Include="binote.rc" />
     <ClCompile Include="src\main.cpp" />
-    <ClCompile Include="src\ui\bridge.cpp" />
-    <ClCompile Include="src\ui\app.cpp" />
+        <ClCompile Include="src\ui\app.cpp" />
     <ClCompile Include="src\ui\app_charmap.cpp" />
     <ClCompile Include="src\ui\app_export.cpp" />
     <ClCompile Include="src\export\exporter.cpp" />
@@ -103,15 +107,27 @@ xcopy /E /I /Y /Q "$(SolutionDir)typography-engine\profiles" "$(OutDir)typograph
     <ClCompile Include="src\common\lang.cpp" />
     <ClCompile Include="src\common\logger.cpp" />
     <ClCompile Include="src\common\strings.cpp" />
-    <ClCompile Include="$(SolutionDir)third\imgui-1.92.1\imgui.cpp"><Link>third\imgui\imgui.cpp</Link></ClCompile>
-    <ClCompile Include="$(SolutionDir)third\imgui-1.92.1\imgui_draw.cpp"><Link>third\imgui\imgui_draw.cpp</Link></ClCompile>
-    <ClCompile Include="$(SolutionDir)third\imgui-1.92.1\imgui_tables.cpp"><Link>third\imgui\imgui_tables.cpp</Link></ClCompile>
-    <ClCompile Include="$(SolutionDir)third\imgui-1.92.1\imgui_widgets.cpp"><Link>third\imgui\imgui_widgets.cpp</Link></ClCompile>
-    <ClCompile Include="$(SolutionDir)third\imgui-1.92.1\backends\imgui_impl_glfw.cpp"><Link>third\imgui\imgui_impl_glfw.cpp</Link></ClCompile>
-    <ClCompile Include="$(SolutionDir)third\imgui-1.92.1\backends\imgui_impl_opengl3.cpp"><Link>third\imgui\imgui_impl_opengl3.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\imgui_app.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\imgui_app.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\bridge.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\bridge.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\platform.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\platform.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\render.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\render.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\backend_gl.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\backend_gl.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\backend_vk.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\backend_vk.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\vk_memory.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\vk_memory.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\scene.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\scene.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\scene_gl.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\scene_gl.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\scene_vk.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\scene_vk.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\src\spirv.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\spirv.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiAppDir)\third\volk\volk.c"><ObjectFileName>$(IntDir)volk_c.obj</ObjectFileName><Link>third\imgui-app\volk.c</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\imgui.cpp"><Link>third\imgui\imgui.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\imgui_draw.cpp"><Link>third\imgui\imgui_draw.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\imgui_tables.cpp"><Link>third\imgui\imgui_tables.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\imgui_widgets.cpp"><Link>third\imgui\imgui_widgets.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\backends\imgui_impl_glfw.cpp"><Link>third\imgui\imgui_impl_glfw.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\backends\imgui_impl_opengl3.cpp"><Link>third\imgui\imgui_impl_opengl3.cpp</Link></ClCompile>
+    <ClCompile Include="$(ImGuiDir)\backends\imgui_impl_vulkan.cpp"><Link>third\imgui\imgui_impl_vulkan.cpp</Link></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\ui\bridge.h" />
     <ClInclude Include="src\ui\dialog_buttons.h" />
     <ClInclude Include="src\ui\app.h" />
     <ClInclude Include="src\analysis\grammar.h" />

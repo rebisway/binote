@@ -21,12 +21,11 @@
 #include <cstring>
 #include <cstdlib>
 #include "common/util.h"
-#include "ui/bridge.h"
 #include "common/logger.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
-#include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
+#include <imgui_app.h>
+#include <imgui_app_render.h>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -35,23 +34,9 @@
 #include <imm.h>
 #pragma comment(lib, "imm32.lib")
 #endif
-#include <GL/gl.h>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb/stb_image_write.h"
-
-// Reads the framebuffer and writes a PNG (test bridge)
-static void save_screenshot(GLFWwindow* window, const std::string& path)
-{
-	int w, h;
-	glfwGetFramebufferSize(window, &w, &h);
-	std::vector<unsigned char> pixels((size_t)w * h * 4);
-	glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-	stbi_flip_vertically_on_write(1);
-	stbi_write_png(path.c_str(), w, h, 4, pixels.data(), w * 4);
-}
 
 // The file of a font choice: a full path, or a file of the fonts folder; the default when it does not exist
 static std::string resolve_font(const std::string& choice, const char* fallback)
@@ -225,52 +210,88 @@ static void set_ime_data(ImGuiContext*, ImGuiViewport* viewport, ImGuiPlatformIm
 #endif
 #endif
 }
-// Window, fonts (with fallback and symbols), the application and the main loop
-int main(int argc, char** argv)
+// The application for imgui-app: the window, the graphics API, the main loop and the test driver come from the library
+class BinoteApp : public imgui_app::Application
 {
-	std::string open_path, script_path;
-	int win_w = 0, win_h = 0;
-	for (int n = 1; n < argc; n++)
+public:
+	BinoteApp(imgui_app::Window& window, const std::string& open_path, bool scripted)
+		: _window(window.handle()), _app(window.handle()), _open_path(open_path), _scripted(scripted)
 	{
-		const std::string a = argv[n];
-		if (a == "--script" && n + 1 < argc) script_path = argv[++n];
-		else if (a == "--width" && n + 1 < argc) win_w = std::atoi(argv[++n]);
-		else if (a == "--height" && n + 1 < argc) win_h = std::atoi(argv[++n]);
-		else open_path = a;
-	}
-
-	Logger::start(util::combine(util::data_path(), "log.txt"));
-	if (!glfwInit())
-		return 1;
-	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-	util::Settings initial;
-	initial.load();
-	GLFWwindow* window = glfwCreateWindow(win_w > 0 ? win_w : initial.window_w, win_h > 0 ? win_h : initial.window_h, "Binote", nullptr, nullptr);
-	if (!window)
-		return 1;
-	// Position and state of the last session (kept only if the position is on a screen)
-	if (initial.window_x > -30000)
-	{
-		bool visible = false;
-		int count = 0;
-		GLFWmonitor** monitors = glfwGetMonitors(&count);
-		for (int i = 0; i < count; i++)
+		const util::Settings& initial = _app.settings();
+		// Position and state of the last session (kept only if the position is on a screen)
+		if (initial.window_x > -30000 && !_scripted)
 		{
-			int mx, my, mw, mh;
-			glfwGetMonitorWorkarea(monitors[i], &mx, &my, &mw, &mh);
-			if (initial.window_x + 100 > mx && initial.window_x < mx + mw - 100 && initial.window_y >= my - 10 && initial.window_y < my + mh - 100)
-				visible = true;
+			bool visible = false;
+			int count = 0;
+			GLFWmonitor** monitors = glfwGetMonitors(&count);
+			for (int i = 0; i < count; i++)
+			{
+				int mx, my, mw, mh;
+				glfwGetMonitorWorkarea(monitors[i], &mx, &my, &mw, &mh);
+				if (initial.window_x + 100 > mx && initial.window_x < mx + mw - 100 && initial.window_y >= my - 10 && initial.window_y < my + mh - 100)
+					visible = true;
+			}
+			if (visible)
+				glfwSetWindowPos(_window, initial.window_x, initial.window_y);
 		}
-		if (visible)
-			glfwSetWindowPos(window, initial.window_x, initial.window_y);
+		if (initial.maximized && !_scripted)
+			glfwMaximizeWindow(_window);
+		set_window_icon();
+		Logger::log(std::string("Graphics: ") + imgui_app::render::api_name() + (imgui_app::render::device_name().empty() ? "" : " (" + imgui_app::render::device_name() + ")"));
+		ImGui::GetPlatformIO().Platform_SetImeDataFn = set_ime_data;
+		_app.set_fonts(load_fonts(_app.settings()));
+		_app.font_size_changed();
+		if (!_scripted)
+			_app.ask_for_updates();				// never during the test scripts
 	}
-	if (initial.maximized && win_w == 0 && win_h == 0)
-		glfwMaximizeWindow(window);
 
+	void before_frame() override
+	{
+		if (_app.font_size_changed())
+			_app.set_fonts(load_fonts(_app.settings()));
+	}
+
+	void frame() override
+	{
+		if (_first)
+		{
+			_first = false;
+			if (!_open_path.empty())
+				_app.open_from_system(_open_path);
+			else if (!_scripted && _app.settings().reopen_last && !_app.settings().recents.empty())
+			{
+				const util::Recent r = _app.settings().recents[0];
+				if (util::is_directory(r.source)) _app.command({ "openfolder", r.source });
+				else if (util::exists(r.source)) _app.command({ "open", r.source, r.destination });
+			}
+		}
+		_app.frame();
+		if (!_scripted && !glfwGetWindowAttrib(_window, GLFW_MAXIMIZED) && !glfwGetWindowAttrib(_window, GLFW_ICONIFIED))
+		{
+			glfwGetWindowPos(_window, &_app.settings().window_x, &_app.settings().window_y);
+			glfwGetWindowSize(_window, &_app.settings().window_w, &_app.settings().window_h);
+		}
+		if (_app.quit_requested())
+			glfwSetWindowShouldClose(_window, GLFW_TRUE);		// "Save" or "Don't save" was chosen in the box shown when quitting
+	}
+
+	// False while a confirmation box is shown: the window stays open
+	bool close_requested() override { return _scripted || _app.can_close(); }
+
+	void closing() override
+	{
+		if (!_scripted)
+		{
+			_app.settings().maximized = glfwGetWindowAttrib(_window, GLFW_MAXIMIZED) != 0;
+			_app.save_state();
+		}
+	}
+
+	bool command(const std::vector<std::string>& args) override { return _app.command(args); }
+
+private:
 	// Icon of the window (on Windows the one of the executable comes from binote.rc)
+	void set_window_icon()
 	{
 		std::vector<unsigned char*> pixels;
 		std::vector<GLFWimage> images;
@@ -286,109 +307,39 @@ int main(int argc, char** argv)
 			}
 		}
 		if (!images.empty())
-			glfwSetWindowIcon(window, (int)images.size(), images.data());
+			glfwSetWindowIcon(_window, (int)images.size(), images.data());
 		for (unsigned char* p : pixels)
 			stbi_image_free(p);
 	}
-	glfwMakeContextCurrent(window);
-	glfwSwapInterval(1);
 
-	IMGUI_CHECKVERSION();
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO();
-	const std::string ini = util::combine(util::data_path(), "imgui.ini");
-	static std::string ini_path = ini;
-	io.IniFilename = ini_path.c_str();
-	ImGui_ImplGlfw_InitForOpenGL(window, true);
-	ImGui::GetPlatformIO().Platform_SetImeDataFn = set_ime_data;
-	ImGui_ImplOpenGL3_Init("#version 130");
+	GLFWwindow* _window;
+	App _app;
+	std::string _open_path;
+	bool _scripted;
+	bool _first = true;
+};
 
-	{
-		App app(window);
-		app.set_fonts(load_fonts(app.settings()));
-		app.font_size_changed();
+int main(int argc, char** argv)
+{
+	Logger::start(util::combine(util::data_path(), "log.txt"));
+	util::Settings initial;
+	initial.load();
 
-		Bridge bridge;
-		const bool scripted = !script_path.empty();
-		if (scripted)
-		{
-			bridge.screenshot = [window](const std::string& p) { save_screenshot(window, p); };
-			bridge.application = [&app](const std::vector<std::string>& a) { return app.command(a); };
-			if (!bridge.load(script_path))
-			{
-				printf("script not found: %s\n", script_path.c_str());
-				return 1;
-			}
-		}
+	imgui_app::Config config;
+	config.title = "Binote";
+	config.width = initial.window_w;
+	config.height = initial.window_h;
+	config.renderer = imgui_app::Renderer::Vulkan;			// the default; falls back to OpenGL when Vulkan does not start (--renderer opengl forces it)
+	config.cjk = false;										// the fonts, with the fallbacks, are loaded by the application
+	static std::string ini_path = util::combine(util::data_path(), "imgui.ini");
+	config.ini_file = ini_path;
+	config.log = [](const std::string& message) { Logger::error(message); };
+	std::vector<std::string> rest;
+	imgui_app::parse_args(argc, argv, config, rest);
+	const std::string open_path = rest.empty() ? std::string() : rest.back();
+	const bool scripted = !config.script.empty();
 
-		if (!scripted)
-			app.ask_for_updates();				// never during the test scripts
-
-		bool first = true;
-		while (!glfwWindowShouldClose(window) && !(scripted && bridge.quit_requested()))
-		{
-			glfwPollEvents();
-			if (app.font_size_changed())
-			{
-				app.set_fonts(load_fonts(app.settings()));
-			}
-			ImGui_ImplOpenGL3_NewFrame();
-			ImGui_ImplGlfw_NewFrame();
-			if (scripted)
-				bridge.pre_frame(io);
-			ImGui::NewFrame();
-			if (first)
-			{
-				first = false;
-				if (!open_path.empty())
-				{
-					app.open_from_system(open_path);
-				}
-				else if (!scripted && app.settings().reopen_last && !app.settings().recents.empty())
-				{
-					const util::Recent r = app.settings().recents[0];
-					if (util::is_directory(r.source)) app.command({ "openfolder", r.source });
-					else if (util::exists(r.source)) app.command({ "open", r.source, r.destination });
-				}
-			}
-			app.frame();
-			if (!scripted && !glfwGetWindowAttrib(window, GLFW_MAXIMIZED) && !glfwGetWindowAttrib(window, GLFW_ICONIFIED))
-			{
-				glfwGetWindowPos(window, &app.settings().window_x, &app.settings().window_y);
-				glfwGetWindowSize(window, &app.settings().window_w, &app.settings().window_h);
-			}
-			ImGui::Render();
-			int fb_w, fb_h;
-			glfwGetFramebufferSize(window, &fb_w, &fb_h);
-			glViewport(0, 0, fb_w, fb_h);
-			glClearColor(0.1f, 0.1f, 0.12f, 1.0f);
-			glClear(GL_COLOR_BUFFER_BIT);
-			ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-			if (scripted)
-			{
-				bridge.post_frame();
-				if (bridge.finished())
-					break;
-			}
-			glfwSwapBuffers(window);
-
-			if (app.quit_requested())
-				glfwSetWindowShouldClose(window, GLFW_TRUE);		// "Save" or "Don't save" was chosen in the box shown when quitting
-			else if (glfwWindowShouldClose(window) && !scripted && !app.can_close())
-				glfwSetWindowShouldClose(window, GLFW_FALSE);
-		}
-		if (!scripted)
-		{
-			app.settings().maximized = glfwGetWindowAttrib(window, GLFW_MAXIMIZED) != 0;
-			app.save_state();
-		}
-	}
-
-	ImGui_ImplOpenGL3_Shutdown();
-	ImGui_ImplGlfw_Shutdown();
-	ImGui::DestroyContext();
-	glfwDestroyWindow(window);
-	glfwTerminate();
+	const int code = imgui_app::run(config, [&](imgui_app::Window& window) { return std::make_unique<BinoteApp>(window, open_path, scripted); });
 	Logger::stop();
-	return 0;
+	return code;
 }

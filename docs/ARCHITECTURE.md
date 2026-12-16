@@ -1,6 +1,6 @@
 # Architecture of Binote
 
-Binote is a C++17 application built on Dear ImGui and GLFW (OpenGL 3.3). This document describes the layout of `binote-app/src`, what each file is for, how data flows, and how the application reaches Python (scripts and the grammar engine). How to build it is in [BUILD.md](BUILD.md), how to test it in [TESTING.md](TESTING.md).
+Binote is a C++17 application built on Dear ImGui and [imgui-app](https://github.com/rebisway/imgui-app) (GLFW; Vulkan or OpenGL 3.3, chosen at start). This document describes the layout of `binote-app/src`, what each file is for, how data flows, and how the application reaches Python (scripts and the grammar engine). How to build it is in [BUILD.md](BUILD.md), how to test it in [TESTING.md](TESTING.md).
 
 ## The repository
 
@@ -37,7 +37,7 @@ Entry point: reads the command line (`--script FILE`, `--width W`, `--height H`,
 | `app_charmap.cpp` | the table of characters |
 | `app_export.cpp` | the export window |
 | `app_vcs.cpp` | the Git and Subversion window |
-| `bridge.h`, `bridge.cpp` | the test bridge: drives the running application like a user |
+
 
 ### `project/`: the text of a project
 

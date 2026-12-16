@@ -13,14 +13,12 @@ Binote runs on Windows and Linux; this page is about Windows. For Linux and the 
 
 ## The third party libraries
 
-Dear ImGui and ImGuiColorTextEdit are in the repository, in `third/`: `third/imgui-1.92.1` (Dear ImGui and its GLFW and OpenGL3 backends) and `third/ImGuiColorTextEdit` (`TextEditor.cpp` and its header, the editor of the scripts). They keep their own licenses.
+Dear ImGui and ImGuiColorTextEdit are in the repository, in `third/`: `third/imgui-1.92.1` (Dear ImGui, used by the components) and `third/ImGuiColorTextEdit` (`TextEditor.cpp` and its header, the editor of the scripts). They keep their own licenses.
 
-GLFW and the Python headers are not in the repository. They are read from one folder, which CMake calls `BINOTE_THIRD_DIR` and the Visual Studio project `ThirdPartyDir`. By default it is `../../openpostpro/openpostpro` relative to `binote-app` (a folder shared with another project of the same author). The files Binote reads from it:
+The window, the graphics API (Vulkan when the system has it, else OpenGL 3.3; `--renderer opengl` or the variable `IMGUI_APP_RENDERER` force one), the main loop, the test driver, Dear ImGui and GLFW come from [imgui-app](https://github.com/rebisway/imgui-app), found in `third/imgui-app`, else in the sibling folder `../imgui-app`. The Python headers are not in the repository. They are read from one folder, which CMake calls `BINOTE_THIRD_DIR` and the Visual Studio project `ThirdPartyDir`. By default it is `../../openpostpro/openpostpro` relative to `binote-app` (a folder shared with another project of the same author). The files Binote reads from it:
 
 | Path in the folder | Content |
 |---|---|
-| `src/third/GLFW/` | the GLFW headers |
-| `lib/glfw/glfw3.lib` | the GLFW library |
 | `src/third/python/313/` | the Python headers (stable ABI, `Py_LIMITED_API` 3.12) |
 | `lib/python/python3.lib` | the import library of `python3.dll` (Windows) |
 

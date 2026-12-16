@@ -33,6 +33,7 @@
 #include "script/pyscript.h"
 #include <filesystem>
 #include <GLFW/glfw3.h>
+#include <imgui_app_render.h>
 #include <algorithm>
 #include <map>
 #include "stb/stb_image.h"
@@ -1270,7 +1271,7 @@ static App* g_link_app = nullptr;				// the application, for the callback of the
 // Image callback of the Markdown preview: loads a file or a data URL next to the document, kept in a cache
 static ImTextureID preview_image(const char* url, ImVec2* out_size, void*)
 {
-	struct Tex { GLuint id; int w, h; };
+	struct Tex { ImTextureID id; int w, h; };
 	static std::map<std::string, Tex> cache;
 	std::string key = url;
 	for (const std::string& dir : g_image_dirs)
@@ -1278,7 +1279,7 @@ static ImTextureID preview_image(const char* url, ImVec2* out_size, void*)
 	auto it = cache.find(key);
 	if (it == cache.end())
 	{
-		Tex tex = { 0, 0, 0 };
+		Tex tex = { (ImTextureID)0, 0, 0 };
 		if (strncmp(url, "http", 4) != 0)
 			for (const std::string& dir : g_image_dirs)
 			{
@@ -1287,11 +1288,7 @@ static ImTextureID preview_image(const char* url, ImVec2* out_size, void*)
 				unsigned char* data = stbi_load(path.c_str(), &tex.w, &tex.h, &n, 4);
 				if (!data)
 					continue;
-				glGenTextures(1, &tex.id);
-				glBindTexture(GL_TEXTURE_2D, tex.id);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-				glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tex.w, tex.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+				tex.id = imgui_app::render::create_texture(tex.w, tex.h, imgui_app::render::Format::RGBA, true, false, data);
 				stbi_image_free(data);
 				break;
 			}
@@ -1300,7 +1297,7 @@ static ImTextureID preview_image(const char* url, ImVec2* out_size, void*)
 	if (it->second.id == 0)
 		return 0;
 	*out_size = ImVec2((float)it->second.w, (float)it->second.h);
-	return (ImTextureID)(intptr_t)it->second.id;
+	return it->second.id;
 }
 // One pane: its editor or its Markdown preview, with the context menus and the selection counts
 void App::draw_pane(Pane& pane, const char* id, float width, float height)

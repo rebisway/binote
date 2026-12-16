@@ -68,9 +68,6 @@
     <ClCompile Include="src\main.cpp">
       <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="src\ui\bridge.cpp">
-      <Filter>src\ui</Filter>
-    </ClCompile>
     <ClCompile Include="src\ui\app.cpp">
       <Filter>src\ui</Filter>
     </ClCompile>
@@ -217,9 +214,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\ui\bridge.h">
-      <Filter>src\ui</Filter>
-    </ClInclude>
     <ClInclude Include="src\ui\dialog_buttons.h">
       <Filter>src\ui</Filter>
     </ClInclude>

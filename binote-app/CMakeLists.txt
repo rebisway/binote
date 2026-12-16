@@ -4,7 +4,7 @@ if(WIN32)
 	enable_language(RC)
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -12,13 +12,20 @@ endif()
 
 # Windows: the headers and libraries of GLFW and Python, and the stb headers, come from this folder (Linux: packages of the system)
 set(BINOTE_THIRD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../openpostpro/openpostpro" CACHE PATH "Folder of the third party libraries")
-set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third/imgui-1.92.1")
+# imgui-app: window, graphics API (Vulkan or OpenGL), main loop, test driver, Dear ImGui and GLFW (third/imgui-app, else the sibling folder)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../third/imgui-app/CMakeLists.txt")
+	set(IMGUI_APP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third/imgui-app")
+else()
+	set(IMGUI_APP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../imgui-app")
+endif()
+set(IMGUI_DIR "${IMGUI_APP_DIR}/third/imgui")
 set(IMGUI_MD_IMGUI_DIR ${IMGUI_DIR} CACHE PATH "" FORCE)
 set(IMGUI_PROSE_IMGUI_DIR ${IMGUI_DIR} CACHE PATH "" FORCE)
 set(IMGUI_MD_BUILD_DEMO OFF CACHE BOOL "" FORCE)
 set(IMGUI_PROSE_BUILD_DEMO OFF CACHE BOOL "" FORCE)
 add_subdirectory(../imgui-md imgui-md)
 add_subdirectory(../imgui-prose imgui-prose)
+add_subdirectory(${IMGUI_APP_DIR} imgui-app)
 set(TYPO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(../typography-engine typography-engine)
 
@@ -66,36 +73,30 @@ add_executable(binote
 	src/common/update_check.cpp
 	src/common/strings.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp
-	${IMGUI_DIR}/imgui.cpp
-	${IMGUI_DIR}/imgui_draw.cpp
-	${IMGUI_DIR}/imgui_tables.cpp
-	${IMGUI_DIR}/imgui_widgets.cpp
-	${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
-	${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp)
+)
 if(WIN32)
 	target_sources(binote PRIVATE binote.rc)
 endif()
-target_include_directories(binote PRIVATE src ${IMGUI_DIR} ${IMGUI_DIR}/backends ${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit)
+target_include_directories(binote PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit)
+target_link_libraries(binote PRIVATE imgui_app)
 # ImGuiColorTextEdit (editor of the scripts) is third party code: no warnings
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w,-w>")
 # Python scripts: stable ABI (Py_LIMITED_API 3.12), so any Python >= 3.12 installed on the computer works. On Windows python3.dll is loaded when the first script runs.
 if(WIN32)
 	target_include_directories(binote PRIVATE ${BINOTE_THIRD_DIR}/src/third ${BINOTE_THIRD_DIR}/src/third/python/313)
 	target_link_libraries(binote PRIVATE ${BINOTE_THIRD_DIR}/lib/python/python3.lib delayimp
-		${BINOTE_THIRD_DIR}/lib/glfw/glfw3.lib opengl32 gdi32 shell32 user32 ole32 comdlg32 winhttp)
+		gdi32 shell32 user32 ole32 comdlg32 winhttp)
 	target_link_options(binote PRIVATE /DELAYLOAD:python3.dll)
 else()
 	find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
 	target_include_directories(binote PRIVATE ${Python3_INCLUDE_DIRS})
-	# GLFW, OpenGL and the stb headers (libstb-dev, in /usr/include/stb) are packages of the system
-	find_package(glfw3 3.3 REQUIRED)
-	find_package(OpenGL REQUIRED)
+	# The stb headers (libstb-dev, in /usr/include/stb) are a package of the system; GLFW and OpenGL come with imgui-app
 	find_package(Threads REQUIRED)
-	target_link_libraries(binote PRIVATE Python3::Python glfw OpenGL::GL Threads::Threads ${CMAKE_DL_LIBS})
+	target_link_libraries(binote PRIVATE Python3::Python Threads::Threads ${CMAKE_DL_LIBS})
 endif()
 target_link_libraries(binote PRIVATE hunspell imgui_md imgui_prose typo)
 if(MSVC)
-	target_compile_options(binote PRIVATE /utf-8 /W3 /wd4244 /wd4267 /wd4996 /wd4305)
+	target_compile_options(binote PRIVATE /utf-8 /Zc:char8_t- /W3 /wd4244 /wd4267 /wd4996 /wd4305)
 	target_compile_definitions(binote PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 

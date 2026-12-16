@@ -17,7 +17,7 @@ The tests need only Python 3.9 or later. They have, for each rule, cases which m
 
 ## The interface: the test bridge
 
-The bridge (`binote-app/src/ui/bridge.{h,cpp}`) drives the running application like a user: mouse, keys, text, screenshots. It plays a **script** one command per line, one action per frame:
+The bridge (the test driver of imgui-app, `src/bridge.cpp`; the commands of the application are in `App::command`) drives the running application like a user: mouse, keys, text, screenshots. It plays a **script** one command per line, one action per frame:
 
 ```
 binote.exe --script test.txt [--width W] [--height H] [file or folder]

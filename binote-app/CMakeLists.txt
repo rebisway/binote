@@ -10,21 +10,29 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# Windows: the headers and libraries of GLFW and Python, and the stb headers, come from this folder (Linux: packages of the system)
-set(BINOTE_THIRD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../openpostpro/openpostpro" CACHE PATH "Folder of the third party libraries")
-# imgui-app: window, graphics API (Vulkan or OpenGL), main loop, test driver, Dear ImGui and GLFW (third/imgui-app, else the sibling folder)
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../third/imgui-app/CMakeLists.txt")
-	set(IMGUI_APP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third/imgui-app")
+# Third party code in ../third: Dear ImGui, ImGuiColorTextEdit, the stb headers; on Windows GLFW (prebuilt for Visual Studio x64)
+# and the headers of Python (Linux: packages of the system)
+set(THIRD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third")
+# imgui-app: window, graphics API (Vulkan or OpenGL), main loop, test driver, Dear ImGui and GLFW (submodule, else the sibling folder)
+if(EXISTS "${THIRD_DIR}/imgui-app/CMakeLists.txt")
+	set(IMGUI_APP_DIR "${THIRD_DIR}/imgui-app")
 else()
 	set(IMGUI_APP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../imgui-app")
 endif()
 set(IMGUI_DIR "${IMGUI_APP_DIR}/third/imgui")
-set(IMGUI_MD_IMGUI_DIR ${IMGUI_DIR} CACHE PATH "" FORCE)
-set(IMGUI_PROSE_IMGUI_DIR ${IMGUI_DIR} CACHE PATH "" FORCE)
-set(IMGUI_MD_BUILD_DEMO OFF CACHE BOOL "" FORCE)
-set(IMGUI_PROSE_BUILD_DEMO OFF CACHE BOOL "" FORCE)
-add_subdirectory(../imgui-md imgui-md)
-add_subdirectory(../imgui-prose imgui-prose)
+
+# imgui-widgets (imgui_md, imgui_prose) and grammar-engine: submodules in ../third, else the sibling folders of the repository
+foreach(lib imgui-widgets grammar-engine)
+	string(TOUPPER "BINOTE_${lib}_DIR" var)
+	string(REPLACE "-" "_" var "${var}")
+	if(EXISTS ${THIRD_DIR}/${lib}/README.md)
+		set(${var} "${THIRD_DIR}/${lib}" CACHE PATH "Folder of ${lib}")
+	else()
+		set(${var} "${CMAKE_CURRENT_SOURCE_DIR}/../../${lib}" CACHE PATH "Folder of ${lib}")
+	endif()
+endforeach()
+set(IMGUI_WIDGETS_IMGUI_DIR ${IMGUI_DIR} CACHE PATH "" FORCE)
+add_subdirectory(${BINOTE_IMGUI_WIDGETS_DIR} imgui-widgets)
 add_subdirectory(${IMGUI_APP_DIR} imgui-app)
 set(TYPO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(../typography-engine typography-engine)
@@ -72,25 +80,25 @@ add_executable(binote
 	src/common/logger.cpp
 	src/common/update_check.cpp
 	src/common/strings.cpp
-	${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp
+	${THIRD_DIR}/ImGuiColorTextEdit/TextEditor.cpp
 )
 if(WIN32)
 	target_sources(binote PRIVATE binote.rc)
 endif()
-target_include_directories(binote PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit)
+target_include_directories(binote PRIVATE src ${THIRD_DIR}/ImGuiColorTextEdit ${THIRD_DIR})
 target_link_libraries(binote PRIVATE imgui_app)
 # ImGuiColorTextEdit (editor of the scripts) is third party code: no warnings
-set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../third/ImGuiColorTextEdit/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w,-w>")
+set_source_files_properties(${THIRD_DIR}/ImGuiColorTextEdit/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w,-w>")
 # Python scripts: stable ABI (Py_LIMITED_API 3.12), so any Python >= 3.12 installed on the computer works. On Windows python3.dll is loaded when the first script runs.
 if(WIN32)
-	target_include_directories(binote PRIVATE ${BINOTE_THIRD_DIR}/src/third ${BINOTE_THIRD_DIR}/src/third/python/313)
-	target_link_libraries(binote PRIVATE ${BINOTE_THIRD_DIR}/lib/python/python3.lib delayimp
+	target_include_directories(binote PRIVATE ${THIRD_DIR}/python/include)
+	target_link_libraries(binote PRIVATE ${THIRD_DIR}/python/lib/python3.lib delayimp
 		gdi32 shell32 user32 ole32 comdlg32 winhttp)
 	target_link_options(binote PRIVATE /DELAYLOAD:python3.dll)
 else()
 	find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
 	target_include_directories(binote PRIVATE ${Python3_INCLUDE_DIRS})
-	# The stb headers (libstb-dev, in /usr/include/stb) are a package of the system; GLFW and OpenGL come with imgui-app
+	# The stb headers are in third/stb; GLFW and OpenGL come with imgui-app
 	find_package(Threads REQUIRED)
 	target_link_libraries(binote PRIVATE Python3::Python Threads::Threads ${CMAKE_DL_LIBS})
 endif()
@@ -118,7 +126,7 @@ add_custom_target(binote_resources ALL
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/lang $<TARGET_FILE_DIR:binote>/lang
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/../typography-engine/profiles $<TARGET_FILE_DIR:binote>/typography
 	COMMAND ${CMAKE_COMMAND} -E remove_directory $<TARGET_FILE_DIR:binote>/grammar-engine
-	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/../grammar-engine/grammar_engine $<TARGET_FILE_DIR:binote>/grammar-engine)
+	COMMAND ${CMAKE_COMMAND} -E copy_directory ${BINOTE_GRAMMAR_ENGINE_DIR}/grammar_engine $<TARGET_FILE_DIR:binote>/grammar-engine)
 add_dependencies(binote_resources binote)
 
 # ---------------------------------------------------------------------------------------------

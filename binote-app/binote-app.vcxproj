@@ -9,7 +9,11 @@
     <ProjectGuid>{D2B96F30-1E47-4A85-B3C9-5F8A0E7D1C03}</ProjectGuid>
     <RootNamespace>binote</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ThirdPartyDir>$(SolutionDir)..\openpostpro\openpostpro</ThirdPartyDir>
+    <!-- imgui-widgets and grammar-engine: submodules in third\, else the sibling folders of the repository -->
+    <WidgetsDir Condition="Exists('$(SolutionDir)third\imgui-widgets\README.md')">$(SolutionDir)third\imgui-widgets</WidgetsDir>
+    <WidgetsDir Condition="'$(WidgetsDir)'==''">$(SolutionDir)..\imgui-widgets</WidgetsDir>
+    <GrammarEngineDir Condition="Exists('$(SolutionDir)third\grammar-engine\README.md')">$(SolutionDir)third\grammar-engine</GrammarEngineDir>
+    <GrammarEngineDir Condition="'$(GrammarEngineDir)'==''">$(SolutionDir)..\grammar-engine</GrammarEngineDir>
     <!-- Window, graphics API (OpenGL or Vulkan), main loop, test driver, Dear ImGui and GLFW: imgui-app (third\imgui-app, else the sibling folder) -->
     <ImGuiAppDir Condition="Exists('$(SolutionDir)third\imgui-app\README.md')">$(SolutionDir)third\imgui-app</ImGuiAppDir>
     <ImGuiAppDir Condition="'$(ImGuiAppDir)'==''">$(SolutionDir)..\imgui-app</ImGuiAppDir>
@@ -33,7 +37,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third\hunspell;$(ImGuiAppDir)\include;$(ImGuiAppDir)\src;$(ImGuiAppDir)\third;$(ImGuiAppDir)\third\vulkan\include;$(ImGuiAppDir)\third\volk;$(ImGuiAppDir)\third\vma;$(ImGuiDir);$(ImGuiDir)\backends;$(GlfwDir)\include;$(ThirdPartyDir)\src\third;$(ThirdPartyDir)\src\third\python\313;$(SolutionDir)third\ImGuiColorTextEdit;$(SolutionDir)imgui-md\include;$(SolutionDir)imgui-prose\include;$(SolutionDir)typography-engine\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third\hunspell;$(ImGuiAppDir)\include;$(ImGuiAppDir)\src;$(ImGuiAppDir)\third;$(ImGuiAppDir)\third\vulkan\include;$(ImGuiAppDir)\third\volk;$(ImGuiAppDir)\third\vma;$(ImGuiDir);$(ImGuiDir)\backends;$(SolutionDir)third;$(GlfwDir)\include;$(SolutionDir)third\python\include;$(SolutionDir)third\ImGuiColorTextEdit;$(WidgetsDir)\imgui-md\include;$(WidgetsDir)\imgui-md\third\md4c;$(WidgetsDir)\imgui-prose\include;$(SolutionDir)typography-engine\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_WINDOWS;_CRT_SECURE_NO_WARNINGS;NOMINMAX;GLFW_INCLUDE_NONE;IMGUI_APP_HAS_VULKAN;IMGUI_IMPL_VULKAN_USE_VOLK;HUNSPELL_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <DisableSpecificWarnings>4244;4267;4996;4305</DisableSpecificWarnings>
       <AdditionalOptions>/utf-8 /Zc:char8_t- %(AdditionalOptions)</AdditionalOptions>
@@ -43,7 +47,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'"><ClCompile><Optimization>Disabled</Optimization><PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile></ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'"><ClCompile><Optimization>MaxSpeed</Optimization><FunctionLevelLinking>true</FunctionLevelLinking><IntrinsicFunctions>true</IntrinsicFunctions><PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile></ItemDefinitionGroup>  <ItemDefinitionGroup>
     <Link>
-      <AdditionalDependencies>$(GlfwDir)\lib-vc-x64\glfw3.lib;$(ThirdPartyDir)\lib\python\python3.lib;delayimp.lib;opengl32.lib;gdi32.lib;shell32.lib;user32.lib;ole32.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(GlfwDir)\lib-vc-x64\glfw3.lib;$(SolutionDir)third\python\lib\python3.lib;delayimp.lib;opengl32.lib;gdi32.lib;shell32.lib;user32.lib;ole32.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <DelayLoadDLLs>python3.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
@@ -56,7 +60,7 @@ xcopy /E /I /Y /Q "$(ProjectDir)scripts" "$(OutDir)scripts" &gt;nul
 xcopy /E /I /Y /Q "$(ProjectDir)lexicon" "$(OutDir)lexicon" &gt;nul
 xcopy /E /I /Y /Q "$(ProjectDir)lang" "$(OutDir)lang" &gt;nul
 if exist "$(OutDir)grammar-engine" rmdir /S /Q "$(OutDir)grammar-engine"
-xcopy /E /I /Y /Q "$(SolutionDir)grammar-engine\grammar_engine" "$(OutDir)grammar-engine" &gt;nul
+xcopy /E /I /Y /Q "$(GrammarEngineDir)\grammar_engine" "$(OutDir)grammar-engine" &gt;nul
 xcopy /E /I /Y /Q "$(SolutionDir)typography-engine\profiles" "$(OutDir)typography" &gt;nul</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -107,6 +111,10 @@ xcopy /E /I /Y /Q "$(SolutionDir)typography-engine\profiles" "$(OutDir)typograph
     <ClCompile Include="src\common\lang.cpp" />
     <ClCompile Include="src\common\logger.cpp" />
     <ClCompile Include="src\common\strings.cpp" />
+    <ClCompile Include="$(WidgetsDir)\imgui-md\src\imgui_md.cpp"><Link>third\imgui-md\imgui_md.cpp</Link></ClCompile>
+    <ClCompile Include="$(WidgetsDir)\imgui-md\src\imgui_md_diagram.cpp"><Link>third\imgui-md\imgui_md_diagram.cpp</Link></ClCompile>
+    <ClCompile Include="$(WidgetsDir)\imgui-md\third\md4c\md4c.c"><Link>third\imgui-md\md4c.c</Link><WarningLevel>TurnOffAllWarnings</WarningLevel></ClCompile>
+    <ClCompile Include="$(WidgetsDir)\imgui-prose\src\imgui_prose.cpp"><Link>third\imgui-prose\imgui_prose.cpp</Link></ClCompile>
     <ClCompile Include="$(ImGuiAppDir)\src\imgui_app.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\imgui_app.cpp</Link></ClCompile>
     <ClCompile Include="$(ImGuiAppDir)\src\bridge.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\bridge.cpp</Link></ClCompile>
     <ClCompile Include="$(ImGuiAppDir)\src\platform.cpp"><AdditionalOptions>%(AdditionalOptions) /Zc:char8_t</AdditionalOptions><Link>third\imgui-app\platform.cpp</Link></ClCompile>
@@ -150,32 +158,9 @@ xcopy /E /I /Y /Q "$(SolutionDir)typography-engine\profiles" "$(OutDir)typograph
     <ClInclude Include="src\common\stringex.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\imgui-md\imgui-md.vcxproj"><Project>{6F1D3A52-8B2E-4C0A-9D41-2A7E5C1B9F01}</Project></ProjectReference>
     <ProjectReference Include="..\typography-engine\typography-engine.vcxproj"><Project>{B7E2C914-3A5D-4E68-9F10-4C8D2A6B1E03}</Project></ProjectReference>
-    <ProjectReference Include="..\imgui-prose\imgui-prose.vcxproj"><Project>{A3C84E17-5D9B-4F62-8E10-7B2D6C4A9E02}</Project></ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\grammar-engine\README.md" />
-    <None Include="..\grammar-engine\LICENSE" />
-    <None Include="..\grammar-engine\grammar_engine\__init__.py" />
-    <None Include="..\grammar-engine\grammar_engine\__main__.py" />
-    <None Include="..\grammar-engine\grammar_engine\bridge.py" />
-    <None Include="..\grammar-engine\grammar_engine\core.py" />
-    <None Include="..\grammar-engine\grammar_engine\lexicon.py" />
-    <None Include="..\grammar-engine\grammar_engine\tagger.py" />
-    <None Include="..\grammar-engine\grammar_engine\text.py" />
-    <None Include="..\grammar-engine\grammar_engine\langs\__init__.py" />
-    <None Include="..\grammar-engine\grammar_engine\langs\en.py" />
-    <None Include="..\grammar-engine\grammar_engine\langs\es.py" />
-    <None Include="..\grammar-engine\grammar_engine\langs\es_ar.py" />
-    <None Include="..\grammar-engine\grammar_engine\langs\fr.py" />
-    <None Include="..\grammar-engine\grammar_engine\data\README_lexicon_en.txt" />
-    <None Include="..\grammar-engine\grammar_engine\data\README_lexique_fr.txt" />
-    <None Include="..\grammar-engine\tests\test_en.py" />
-    <None Include="..\grammar-engine\tests\test_fr.py" />
-    <None Include="..\grammar-engine\tools\build_lexicon.py" />
-    <None Include="..\grammar-engine\tools\build_lexicon_en.py" />
-    <None Include="..\grammar-engine\tools\show_tags.py" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

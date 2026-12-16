@@ -1,6 +1,6 @@
 # Interface languages
 
-Binote's interface is available in English, French and Spanish. A language is a text file; adding one needs no change to the code. This page describes the system, the rules for the files and how to add a language. (The language of the *text* you write, which drives spelling, grammar and typography, is another thing: **Tools > Language of the project text**. The grammar engine has its own languages: see [its README](../grammar-engine/README.md).)
+Binote's interface is available in English, French and Spanish. A language is a text file; adding one needs no change to the code. This page describes the system, the rules for the files and how to add a language. (The language of the *text* you write, which drives spelling, grammar and typography, is another thing: **Tools > Language of the project text**. The grammar engine has its own languages: see [its README](https://github.com/rebisway/grammar-engine).)
 
 ## The files
 

@@ -9,7 +9,7 @@ Updates: no check is made while a script runs; `welcome` shows the window of the
 ## The grammar engine
 
 ```
-cd grammar-engine
+cd third/grammar-engine
 python -m unittest discover -s tests
 ```
 
@@ -120,7 +120,7 @@ Take them from a fresh copy of `docs/sample` each time (some scripts change the 
 
 ## Testing the components
 
-`imgui-md` and `imgui-prose` have a demo each (`demo/main.cpp`, built by their own CMake file with the option `IMGUI_MD_BUILD_DEMO` / `IMGUI_PROSE_BUILD_DEMO`): they are tested through their demos, not through Binote.
+`imgui-md` and `imgui-prose` (in imgui-widgets) have a demo each, built by the CMake file of imgui-widgets with the option `IMGUI_WIDGETS_EXAMPLE`: they are tested through their demos, not through Binote.
 
 ## Testing in the application the grammar engine
 

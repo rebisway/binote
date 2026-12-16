@@ -16,19 +16,19 @@ The package is then in `binote-app/build-linux`:
 sudo apt install ./binote-app/build-linux/binote_*.deb
 ```
 
-The script clones [grammar-engine](https://github.com/rebisway/grammar-engine) into the folder `grammar-engine` when it is not there, and the build downloads the dictionaries (a network is needed).
+The script fetches the submodules (imgui-widgets, grammar-engine) when they are not there, and the build downloads the dictionaries (a network is needed).
 
 ## By hand
 
 ```bash
 sudo apt install build-essential cmake pkg-config git patchelf \
-    libglfw3-dev libgl1-mesa-dev libx11-dev libstb-dev python3-dev zenity curl
+    libglfw3-dev libgl1-mesa-dev libx11-dev python3-dev zenity curl
 cmake -S binote-app -B binote-app/build-linux -DCMAKE_BUILD_TYPE=Release
 cmake --build binote-app/build-linux -j$(nproc)
 ./binote-app/build-linux/binote
 ```
 
-The folder of the third party libraries of the Windows build is not needed: GLFW, OpenGL, the stb headers and Python come from the system.
+GLFW, OpenGL and Python come from the system; the stb headers are in `third/stb`. The repository must hold its submodules (`git clone --recursive`, or `git submodule update --init`).
 
 ## The package
 

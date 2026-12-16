@@ -21,7 +21,7 @@ fi
 echo "== Packages of the build (sudo asks for the password)"
 sudo apt-get update
 sudo apt-get install -y build-essential cmake pkg-config git patchelf \
-	libglfw3-dev libgl1-mesa-dev libx11-dev libstb-dev \
+	libglfw3-dev libgl1-mesa-dev libx11-dev \
 	python3-dev zenity curl
 
 if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then
@@ -29,10 +29,10 @@ if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)';
 	exit 1
 fi
 
-# the grammar engine has its own repository, in the folder grammar-engine of this one
-if [ ! -d "$repo/grammar-engine/grammar_engine" ]; then
-	echo "== Grammar engine"
-	git clone --depth 1 https://github.com/rebisway/grammar-engine.git "$repo/grammar-engine"
+# imgui-widgets and grammar-engine are submodules in third/
+if [ ! -d "$repo/third/grammar-engine/grammar_engine" ] || [ ! -d "$repo/third/imgui-widgets/imgui-md" ]; then
+	echo "== Submodules"
+	git -C "$repo" submodule update --init --depth 1
 fi
 
 echo "== System: $(. /etc/os-release && echo "$PRETTY_NAME"), glibc $(ldd --version | head -n 1 | awk '{print $NF}'), $(python3 --version)"

@@ -230,12 +230,13 @@ namespace pyscript
 		return PyBool_FromLong(ok ? 1 : 0);
 	}
 
-	// The grammar-engine folder: beside the executable (the package itself, flat), else up the tree (the source tree of the repository,
-	// which holds the package in a subfolder). flat tells which one it is.
+	// The grammar-engine folder: beside the executable (the package itself, flat), else a source tree of grammar-engine, which holds the
+	// package in a subfolder: the submodule third/grammar-engine or the sibling folder of the repository. flat tells which one it is.
 	static std::string engine_folder(bool* flat)
 	{
 		const std::string app = util::application_path();
-		for (const std::string& c : { util::combine(app, "grammar-engine"), util::combine(app, "../grammar-engine"), util::combine(app, "../../grammar-engine") })
+		for (const std::string& c : { util::combine(app, "grammar-engine"), util::combine(app, "../../third/grammar-engine"), util::combine(app, "../../../grammar-engine"),
+			util::combine(app, "../third/grammar-engine"), util::combine(app, "../../grammar-engine") })
 		{
 			if (util::exists(util::combine(c, "bridge.py")))
 			{

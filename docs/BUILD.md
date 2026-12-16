@@ -13,18 +13,20 @@ Binote runs on Windows and Linux; this page is about Windows. For Linux and the 
 
 ## The third party libraries
 
-Dear ImGui and ImGuiColorTextEdit are in the repository, in `third/`: `third/imgui-1.92.1` (Dear ImGui, used by the components) and `third/ImGuiColorTextEdit` (`TextEditor.cpp` and its header, the editor of the scripts). They keep their own licenses.
+Clone the repository with its submodules: `git clone --recursive https://github.com/rebisway/binote.git` (or `git submodule update --init` in a clone made without them). Everything Binote needs is then in the repository, in `third/`, each with its own license:
 
-The window, the graphics API (Vulkan when the system has it, else OpenGL 3.3; `--renderer opengl` or the variable `IMGUI_APP_RENDERER` force one), the main loop, the test driver, Dear ImGui and GLFW come from [imgui-app](https://github.com/rebisway/imgui-app), found in `third/imgui-app`, else in the sibling folder `../imgui-app`. The Python headers are not in the repository. They are read from one folder, which CMake calls `BINOTE_THIRD_DIR` and the Visual Studio project `ThirdPartyDir`. By default it is `../../openpostpro/openpostpro` relative to `binote-app` (a folder shared with another project of the same author). The files Binote reads from it:
-
-| Path in the folder | Content |
+| Path | Content |
 |---|---|
-| `src/third/python/313/` | the Python headers (stable ABI, `Py_LIMITED_API` 3.12) |
-| `lib/python/python3.lib` | the import library of `python3.dll` (Windows) |
+| `third/imgui-widgets/` | submodule [imgui-widgets](https://github.com/rebisway/imgui-widgets): `imgui-md` (Markdown, with md4c) and `imgui-prose` (the text editor) |
+| `third/grammar-engine/` | submodule [grammar-engine](https://github.com/rebisway/grammar-engine): the Python grammar engine and its lexicons |
+| `third/imgui-app/` | submodule [imgui-app](https://github.com/rebisway/imgui-app): window, graphics API (Vulkan when the system has it, else OpenGL 3.3; `--renderer opengl` or the variable `IMGUI_APP_RENDERER` force one), main loop, test driver, Dear ImGui and GLFW |
+| `third/ImGuiColorTextEdit/` | `TextEditor.cpp` and its header, the editor of the scripts |
+| `third/stb/` | `stb_image.h` and `stb_image_write.h` |
+| `third/python/` | the Python headers (stable ABI, `Py_LIMITED_API` 3.12) and `lib/python3.lib`, the import library of `python3.dll` |
 
-Other libraries come with the repository: Hunspell (`binote-app/third/hunspell`, compiled with Binote), md4c (`imgui-md/third/md4c`), and the fonts (`binote-app/fonts`).
+When a submodule is missing, the build takes the folder of the same name beside the repository (`../imgui-widgets`, `../grammar-engine`): this is the way to work on a component and on Binote at the same time. CMake: `BINOTE_IMGUI_WIDGETS_DIR`, `BINOTE_GRAMMAR_ENGINE_DIR`; Visual Studio: `WidgetsDir`, `GrammarEngineDir`.
 
-To use another folder: `-DBINOTE_THIRD_DIR=C:/path/to/third` (CMake), or set `ThirdPartyDir` in `binote-app.vcxproj` (Visual Studio).
+Hunspell (`binote-app/third/hunspell`) is compiled with Binote; the fonts are in `binote-app/fonts`.
 
 ## With CMake and Ninja
 
@@ -36,7 +38,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-The executable is `binote-app/build/binote.exe`. The default build type is Release. The two components (`imgui-md`, `imgui-prose`) are built as subprojects, without their demos.
+The executable is `binote-app/build/binote.exe`. The default build type is Release. imgui-widgets is built as a subproject, without its demos.
 
 ## With Visual Studio
 
@@ -58,7 +60,7 @@ At every build (also when only a resource changed) the folders below are copied 
 | `scripts/` | the delivered Python scripts and their library |
 | `lexicon/` | the lexicon of the C++ grammar checker |
 | `lang/` | the interface languages |
-| `grammar-engine/` | the Python grammar engine (the package itself), copied from `../grammar-engine/grammar_engine` |
+| `grammar-engine/` | the Python grammar engine (the package itself), copied from `grammar_engine` of grammar-engine |
 
 The dictionaries are also searched in `%AppData%\Binote\dict`, and in the extensions of LibreOffice (listed apart in the menu).
 
@@ -68,4 +70,4 @@ Binote does not link against a fixed Python: `python3.dll` is delay-loaded, so t
 
 ## Checking the engine alone
 
-The grammar engine is independent: `cd grammar-engine`, then `python -m unittest discover -s tests`. No build is needed.
+The grammar engine is independent: `cd third/grammar-engine`, then `python -m unittest discover -s tests`. No build is needed.

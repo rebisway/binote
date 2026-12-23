@@ -185,6 +185,9 @@ void App::draw_about()
 	if (_fonts.heading[0])
 		ImGui::PopFont();
 	ImGui::Text("%s", i18n::fmt(TR("ABOUT_VERSION"), BINOTE_VERSION, __DATE__).c_str());
+	// Graphics API in use and its device
+	const std::string device = imgui_app::render::device_name();
+	ImGui::TextDisabled("%s%s%s", imgui_app::render::api_name(), device.empty() ? "" : " - ", device.c_str());
 	ImGui::EndGroup();
 	ImGui::Spacing();
 	ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);

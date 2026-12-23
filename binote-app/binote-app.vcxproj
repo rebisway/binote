@@ -14,9 +14,9 @@
     <WidgetsDir Condition="'$(WidgetsDir)'==''">$(SolutionDir)..\imgui-widgets</WidgetsDir>
     <GrammarEngineDir Condition="Exists('$(SolutionDir)third\grammar-engine\README.md')">$(SolutionDir)third\grammar-engine</GrammarEngineDir>
     <GrammarEngineDir Condition="'$(GrammarEngineDir)'==''">$(SolutionDir)..\grammar-engine</GrammarEngineDir>
-    <!-- Window, graphics API (OpenGL or Vulkan), main loop, test driver, Dear ImGui and GLFW: imgui-app (third\imgui-app, else the sibling folder) -->
-    <ImGuiAppDir Condition="Exists('$(SolutionDir)third\imgui-app\README.md')">$(SolutionDir)third\imgui-app</ImGuiAppDir>
-    <ImGuiAppDir Condition="'$(ImGuiAppDir)'==''">$(SolutionDir)..\imgui-app</ImGuiAppDir>
+    <!-- Window, graphics API (OpenGL or Vulkan), main loop, test driver, Dear ImGui and GLFW: imgui-app (the common sibling folder, else third\imgui-app) -->
+    <ImGuiAppDir Condition="Exists('$(SolutionDir)..\imgui-app\README.md')">$(SolutionDir)..\imgui-app</ImGuiAppDir>
+    <ImGuiAppDir Condition="'$(ImGuiAppDir)'==''">$(SolutionDir)third\imgui-app</ImGuiAppDir>
     <ImGuiDir>$(ImGuiAppDir)\third\imgui</ImGuiDir>
     <GlfwDir>$(ImGuiAppDir)\third\glfw</GlfwDir>
   </PropertyGroup>

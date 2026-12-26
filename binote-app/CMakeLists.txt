@@ -48,7 +48,6 @@ endif()
 
 add_executable(binote
 	src/main.cpp
-	src/ui/bridge.cpp
 	src/ui/app.cpp
 	src/ui/app_charmap.cpp
 	src/ui/app_export.cpp
